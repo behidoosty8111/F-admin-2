@@ -23,7 +23,7 @@ object FAdminColors {
   // Ink & Text Hierarchy
   val InkPrimary = Color(0xFFF3F6FC)
   val InkSecondary = Color(0xFFAAB6CC)
-  val InkMuted = Color(0xFF6F7D96)
+  val InkMuted = Color(0xFF8392AD)
 
   // Semantic Status Tokens
   val EmeraldSuccess = Color(0xFF22C55E)

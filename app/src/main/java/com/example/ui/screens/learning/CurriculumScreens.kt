@@ -298,6 +298,9 @@ fun LearningPathScreen(
                 text = "${strings.courseLevelsCountLabel(courseNode.totalLevels)} · ${strings.hierarchyLessonsCountLabel(courseNode.summary.totalLessons)} (${courseNode.summary.progressPercent}%)",
                 style = MaterialTheme.typography.labelMedium,
                 color = FAdminColors.InkSecondary,
+                modifier = Modifier
+                  .weight(1f)
+                  .padding(end = 8.dp),
               )
               Surface(
                 onClick = { onOpenCourseDetails(course.courseId) },
@@ -435,7 +438,7 @@ fun LearningPathScreen(
                               modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.size(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                               Text(
                                 text = moduleTitle,
                                 style = MaterialTheme.typography.titleSmall,
@@ -494,7 +497,7 @@ fun LearningPathScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                       ) {
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                           Text(
                                             text = chapterTitle,
                                             style = MaterialTheme.typography.bodyMedium,

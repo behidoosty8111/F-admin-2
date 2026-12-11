@@ -48,7 +48,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -145,7 +149,8 @@ fun PrimarySapphireButton(
     Text(
       text = text,
       style = MaterialTheme.typography.labelLarge,
-      maxLines = 1,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
   }
@@ -167,10 +172,15 @@ fun SecondaryCharcoalButton(
       .heightIn(min = 50.dp)
       .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
     shape = MaterialTheme.shapes.medium,
-    border = BorderStroke(1.dp, FAdminColors.SlateBorder),
+    border = BorderStroke(
+      1.dp,
+      if (enabled) FAdminColors.SlateBorder else FAdminColors.SlateBorderSubtle,
+    ),
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = FAdminColors.CharcoalContainer.copy(alpha = 0.65f),
       contentColor = FAdminColors.InkPrimary,
+      disabledContainerColor = FAdminColors.CharcoalContainer.copy(alpha = 0.35f),
+      disabledContentColor = FAdminColors.InkMuted,
     ),
     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
   ) {
@@ -185,7 +195,8 @@ fun SecondaryCharcoalButton(
     Text(
       text = text,
       style = MaterialTheme.typography.labelLarge,
-      maxLines = 1,
+      textAlign = TextAlign.Center,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
   }
@@ -231,7 +242,9 @@ fun SectionHeader(
       text = title,
       style = MaterialTheme.typography.titleMedium,
       color = FAdminColors.InkPrimary,
-      modifier = Modifier.weight(1f),
+      modifier = Modifier
+        .weight(1f)
+        .semantics { heading() },
     )
     if (actionLabel != null && onAction != null) {
       Surface(
@@ -269,11 +282,12 @@ fun MetricTile(
   accentColor: Color = FAdminColors.SapphireAccent,
   modifier: Modifier = Modifier,
 ) {
+  val cardPadding = LocalFAdminSpacing.current.cardPadding
   ObsidianCard(
     modifier = modifier,
     containerColor = FAdminColors.CharcoalContainer,
     borderColor = FAdminColors.SlateBorder,
-    contentPadding = 14.dp,
+    contentPadding = if (cardPadding < 14.dp) cardPadding else 14.dp,
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -297,16 +311,17 @@ fun MetricTile(
         text = label,
         style = MaterialTheme.typography.labelMedium,
         color = FAdminColors.InkSecondary,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
       )
     }
     Spacer(modifier = Modifier.height(10.dp))
     Text(
       text = value,
-      style = MaterialTheme.typography.titleLarge,
+      style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
       color = FAdminColors.InkPrimary,
-      maxLines = 1,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
     )
   }
@@ -389,10 +404,12 @@ fun FAdminEmptyState(
 
 @Composable
 fun FAdminLoadingState(modifier: Modifier = Modifier) {
+  val strings = LocalFAdminStrings.current
   Box(
     modifier = modifier
       .fillMaxWidth()
-      .padding(32.dp),
+      .padding(32.dp)
+      .semantics { contentDescription = strings.loadingContentDescription },
     contentAlignment = Alignment.Center,
   ) {
     CircularProgressIndicator(
@@ -571,7 +588,7 @@ fun NavigationListRow(
           text = title,
           style = MaterialTheme.typography.titleMedium,
           color = FAdminColors.InkPrimary,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {

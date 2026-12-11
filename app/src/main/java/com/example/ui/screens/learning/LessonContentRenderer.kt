@@ -1,5 +1,6 @@
 package com.example.ui.screens.learning
 
+import android.annotation.SuppressLint
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -549,6 +550,8 @@ private fun TableBlockView(
   }
 }
 
+// block.drawableName is constrained to ^[a-z0-9_]+$ by ContentPackageValidator and falls back to assetPath/BrokenImage.
+@SuppressLint("DiscouragedApi")
 @Composable
 private fun LocalImageBlockView(
   block: ParsedLessonBlock.LocalImage,

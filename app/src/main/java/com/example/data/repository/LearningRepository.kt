@@ -25,6 +25,7 @@ import com.example.domain.lesson.LessonContentBlockParser
 import com.example.notifications.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
 data class RecentAssessmentAttemptSummary(
@@ -155,7 +156,10 @@ class LearningRepository(
     learnerProgressDao.observeDailyPlans()
 
   fun observeTodayPlan(): Flow<DailyLearningPlanEntity?> =
-    learnerProgressDao.observeDailyPlanForDay(currentEpochDay())
+    learnerProgressDao.observeDailyPlans().map { plans ->
+      val todayDay = currentEpochDay()
+      plans.firstOrNull { it.dateEpochDay == todayDay }
+    }
 
   fun observeReminders(): Flow<List<ReminderEntity>> =
     learnerProgressDao.observeReminders()
@@ -198,16 +202,13 @@ class LearningRepository(
   }
 
   fun observeDashboardMetrics(): Flow<LearnerDashboardMetrics> {
-    val todayDay = currentEpochDay()
     val localDataFlow = combine(
-      learnerProgressDao.observeDailyPlanForDay(todayDay),
       learnerProgressDao.observeDailyPlans(),
       learnerProgressDao.observeReminders(),
       learnerProgressDao.observeLocalLearnerConfig(),
       curriculumDao.observeAllActiveLessons(),
-    ) { todayPlan, allPlans, reminders, localConfig, activeLessons ->
+    ) { allPlans, reminders, localConfig, activeLessons ->
       LocalStudySnapshot(
-        todayPlan = todayPlan,
         allPlans = allPlans,
         reminders = reminders,
         localConfig = localConfig,
@@ -273,8 +274,10 @@ class LearningRepository(
       val resolvedLevelTitleFa = resolvedLevel?.titleFa
       val defaultTargetMinutes =
         localData.localConfig?.dailyTargetMinutes ?: LearnerDashboardMetrics.DEFAULT_DAILY_TARGET_MINUTES
+      val todayDay = currentEpochDay()
+      val todayPlan = localData.allPlans.firstOrNull { it.dateEpochDay == todayDay }
       val activeStreak = when {
-        localData.todayPlan != null && localData.todayPlan.streakDays > 0 -> localData.todayPlan.streakDays
+        todayPlan != null && todayPlan.streakDays > 0 -> todayPlan.streakDays
         else -> localData.allPlans
           .firstOrNull { it.dateEpochDay == todayDay - 1L && (it.completedLessons > 0 || it.completedMinutes > 0) }
           ?.streakDays ?: 0
@@ -332,10 +335,10 @@ class LearningRepository(
         currentLevelName = resolvedLevelTitle,
         currentLevelNameFa = resolvedLevelTitleFa,
         streakDays = activeStreak,
-        todayCompletedMinutes = localData.todayPlan?.completedMinutes ?: 0,
-        todayTargetMinutes = localData.todayPlan?.targetMinutes ?: defaultTargetMinutes,
-        todayCompletedLessons = localData.todayPlan?.completedLessons ?: 0,
-        todayTargetLessons = localData.todayPlan?.targetLessons ?: 1,
+        todayCompletedMinutes = todayPlan?.completedMinutes ?: 0,
+        todayTargetMinutes = todayPlan?.targetMinutes ?: defaultTargetMinutes,
+        todayCompletedLessons = todayPlan?.completedLessons ?: 0,
+        todayTargetLessons = todayPlan?.targetLessons ?: 1,
         continueLessonId = resolvedContinueLessonId,
         continueLessonTitle = resolvedContinueEntity?.title,
         continueLessonTitleFa = resolvedContinueEntity?.titleFa,
@@ -692,9 +695,7 @@ class LearningRepository(
     val chapters = curriculumDao.getAllActiveChaptersOnce()
     val lessons = curriculumDao.getAllActiveLessonsOnce()
     val progress = learnerProgressDao.getAllLessonProgressOnce()
-    val levelProgress = learnerProgressDao.observeLevelProgress().let {
-      levels.mapNotNull { lvl -> learnerProgressDao.getLevelProgressOnce(lvl.levelId) }
-    }
+    val levelProgress = levels.mapNotNull { lvl -> learnerProgressDao.getLevelProgressOnce(lvl.levelId) }
     val hierarchy = CurriculumHierarchyEngine.buildHierarchy(
       courses = courses,
       levels = levels,
@@ -889,6 +890,35 @@ class LearningRepository(
     )
   }
 
+  /**
+   * Idempotently ensures today's learning cadence target exists when Auto Check-In is enabled,
+   * strictly recording 0 completed minutes, 0 completed lessons, and 0 streak days until real study occurs.
+   */
+  suspend fun ensureTodayPlanPrepared() {
+    inWriteTransaction {
+      val today = currentEpochDay()
+      val existingToday = learnerProgressDao.getDailyPlanForDayOnce(today)
+      if (existingToday == null) {
+        val now = clockMillis().coerceAtLeast(1L)
+        val localConfig = learnerProgressDao.getLocalLearnerConfigOnce()
+        val targetMinutes = (localConfig?.dailyTargetMinutes
+          ?: LearnerDashboardMetrics.DEFAULT_DAILY_TARGET_MINUTES).coerceIn(5, 240)
+        learnerProgressDao.upsertDailyPlan(
+          DailyLearningPlanEntity(
+            planId = 0L,
+            dateEpochDay = today,
+            targetMinutes = targetMinutes,
+            completedMinutes = 0,
+            targetLessons = 1,
+            completedLessons = 0,
+            streakDays = 0,
+            updatedAt = now,
+          )
+        )
+      }
+    }
+  }
+
   suspend fun addReminder(
     title: String,
     hourOfDay: Int,
@@ -972,7 +1002,6 @@ class LearningRepository(
   )
 
   private data class LocalStudySnapshot(
-    val todayPlan: DailyLearningPlanEntity?,
     val allPlans: List<DailyLearningPlanEntity>,
     val reminders: List<ReminderEntity>,
     val localConfig: LocalLearnerConfigEntity?,

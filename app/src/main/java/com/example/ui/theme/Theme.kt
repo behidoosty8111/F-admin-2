@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.example.core.localization.AppLanguage
 import com.example.core.localization.EnglishFAdminStrings
 import com.example.core.localization.FAdminStrings
@@ -47,14 +48,32 @@ private val FAdminDarkColorScheme = darkColorScheme(
 val LocalFAdminStrings = staticCompositionLocalOf<FAdminStrings> { EnglishFAdminStrings }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.ENGLISH }
 
+fun fAdminSpacing(compactStudyMode: Boolean = false): FAdminSpacing =
+  if (compactStudyMode) {
+    FAdminSpacing(
+      xxs = 4.dp,
+      xs = 6.dp,
+      sm = 8.dp,
+      md = 12.dp,
+      lg = 16.dp,
+      xl = 20.dp,
+      xxl = 24.dp,
+      screenPadding = 12.dp,
+      cardPadding = 12.dp,
+    )
+  } else {
+    FAdminSpacing()
+  }
+
 @Composable
 fun FAdminTheme(
   language: AppLanguage = AppLanguage.ENGLISH,
+  compactStudyMode: Boolean = false,
   content: @Composable () -> Unit,
 ) {
   val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
   val strings = if (language == AppLanguage.PERSIAN) PersianFAdminStrings else EnglishFAdminStrings
-  val spacing = FAdminSpacing()
+  val spacing = fAdminSpacing(compactStudyMode = compactStudyMode)
 
   CompositionLocalProvider(
     LocalLayoutDirection provides layoutDirection,

@@ -6,12 +6,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -39,6 +42,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.designsystem.components.ObsidianCard
@@ -50,6 +57,7 @@ import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalFAdminSpacing
 import com.example.ui.theme.LocalFAdminStrings
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WelcomeScreen(
   onSwitchLanguage: (AppLanguage) -> Unit,
@@ -88,7 +96,11 @@ fun WelcomeScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column {
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .padding(end = 10.dp),
+        ) {
           Text(
             text = strings.appName,
             style = MaterialTheme.typography.headlineMedium,
@@ -111,16 +123,22 @@ fun WelcomeScreen(
           shape = RoundedCornerShape(50),
           color = FAdminColors.CharcoalContainer,
           border = BorderStroke(1.dp, FAdminColors.SlateBorder),
-          modifier = Modifier.testTag("welcome_language_toggle"),
+          modifier = Modifier
+            .heightIn(min = 48.dp)
+            .semantics {
+              role = Role.Button
+              contentDescription = "${strings.switchLanguageAction}: ${nextLang.nativeLabel}"
+            }
+            .testTag("welcome_language_toggle"),
         ) {
           Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Icon(
               imageVector = Icons.Outlined.Language,
-              contentDescription = strings.switchLanguageAction,
+              contentDescription = null,
               tint = FAdminColors.SapphireAccent,
               modifier = Modifier.size(18.dp),
             )
@@ -160,7 +178,10 @@ fun WelcomeScreen(
             .padding(spacing.md),
           contentAlignment = Alignment.BottomStart,
         ) {
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
             StatusPill(
               text = strings.offlineBadge,
               accentColor = FAdminColors.EmeraldSuccess,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ import com.example.ui.screens.study.DailyLearningScreen
 import com.example.ui.screens.study.LearningHistoryScreen
 import com.example.ui.screens.study.LearningProgressScreen
 import com.example.ui.theme.FAdminColors
+import com.example.ui.theme.LocalFAdminSpacing
+import com.example.ui.theme.fAdminSpacing
 import com.example.ui.viewmodel.FAdminSessionViewModel
 import com.example.ui.viewmodel.LearningWorkspaceViewModel
 
@@ -78,6 +81,12 @@ fun FAdminAppRoot(
       FAdminLoadingState()
     }
     return
+  }
+
+  LaunchedEffect(sessionState.hasSeenWelcome, sessionState.studyPreferences.autoStartDailyCheckIn) {
+    if (sessionState.hasSeenWelcome && sessionState.studyPreferences.autoStartDailyCheckIn) {
+      workspaceViewModel.prepareTodayCheckIn()
+    }
   }
 
   LaunchedEffect(pendingReminderLaunch) {
@@ -113,7 +122,10 @@ fun FAdminAppRoot(
     else -> null
   }
 
-  FAdminAdaptiveScaffold(
+  CompositionLocalProvider(
+    LocalFAdminSpacing provides fAdminSpacing(sessionState.studyPreferences.compactStudyMode),
+  ) {
+    FAdminAdaptiveScaffold(
     selectedDestination = selectedPrimaryDest,
     onSelectDestination = { tab ->
       val targetRoute = when (tab) {
@@ -371,6 +383,7 @@ fun FAdminAppRoot(
           onOpenAssessment = { assessmentId ->
             navController.navigate(FAdminRoute.AssessmentDetail(assessmentId = assessmentId))
           },
+          showLearningTips = sessionState.studyPreferences.showLearningTips,
         )
       }
 
@@ -513,7 +526,7 @@ fun FAdminAppRoot(
         LearningProgressScreen(
           metrics = workspaceState.dashboardMetrics,
           attempts = workspaceState.attempts,
-          dailyPlansCount = workspaceState.dailyPlans.size,
+          dailyPlansCount = workspaceState.dailyPlans.count { it.completedMinutes > 0 || it.completedLessons > 0 },
           bookmarkedLessons = workspaceState.bookmarkedLessons,
           onOpenHistory = { navController.navigate(FAdminRoute.LearningHistory) },
           onOpenBookmarkedLesson = { lessonId ->
@@ -624,6 +637,7 @@ fun FAdminAppRoot(
           onBack = { navController.popBackStack() },
         )
       }
+    }
     }
   }
 }

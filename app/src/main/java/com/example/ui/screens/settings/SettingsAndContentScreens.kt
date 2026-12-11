@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddAlert
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -47,7 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.core.designsystem.components.FAdminEmptyState
@@ -207,8 +213,10 @@ fun RemindersScreen(
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = reminder.title,
-                  style = MaterialTheme.typography.titleMedium,
+                  style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                   color = FAdminColors.InkPrimary,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                   text = String.format(
@@ -276,6 +284,16 @@ fun RemindersScreen(
         activeDialogReminder?.minuteOfHour?.let { String.format(Locale.US, "%02d", it) } ?: "00"
       )
     }
+    var attemptedSubmit by remember(activeDialogReminder?.reminderId, showAddDialog) {
+      mutableStateOf(false)
+    }
+
+    val trimmedTitle = title.trim()
+    val parsedHour = hourText.toIntOrNull()
+    val parsedMinute = minuteText.toIntOrNull()
+    val isTitleInvalid = attemptedSubmit && trimmedTitle.isBlank()
+    val isHourInvalid = attemptedSubmit && (parsedHour == null || parsedHour !in 0..23)
+    val isMinuteInvalid = attemptedSubmit && (parsedMinute == null || parsedMinute !in 0..59)
 
     AlertDialog(
       onDismissRequest = {
@@ -297,6 +315,8 @@ fun RemindersScreen(
             onValueChange = { title = it },
             label = strings.remindersNameLabel,
             placeholder = strings.remindersDefaultTitle,
+            isError = isTitleInvalid,
+            errorText = if (isTitleInvalid) strings.remindersInvalidTitleError else null,
             testTag = "reminder_title_input",
           )
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -305,6 +325,8 @@ fun RemindersScreen(
               onValueChange = { hourText = it.filter { c -> c.isDigit() }.take(2) },
               label = strings.remindersHourLabel,
               placeholder = "20",
+              isError = isHourInvalid,
+              errorText = if (isHourInvalid) strings.remindersInvalidHourError else null,
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               modifier = Modifier.weight(1f),
               testTag = "reminder_hour_input",
@@ -314,6 +336,8 @@ fun RemindersScreen(
               onValueChange = { minuteText = it.filter { c -> c.isDigit() }.take(2) },
               label = strings.remindersMinuteLabel,
               placeholder = "00",
+              isError = isMinuteInvalid,
+              errorText = if (isMinuteInvalid) strings.remindersInvalidMinuteError else null,
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               modifier = Modifier.weight(1f),
               testTag = "reminder_minute_input",
@@ -324,13 +348,16 @@ fun RemindersScreen(
       confirmButton = {
         TextButton(
           onClick = {
-            val h = hourText.toIntOrNull()?.coerceIn(0, 23) ?: 20
-            val m = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
-            val resolvedTitle = title.ifBlank { strings.remindersDefaultTitle }
+            attemptedSubmit = true
+            val validHour = parsedHour?.takeIf { it in 0..23 }
+            val validMinute = parsedMinute?.takeIf { it in 0..59 }
+            if (trimmedTitle.isBlank() || validHour == null || validMinute == null) {
+              return@TextButton
+            }
             if (activeDialogReminder != null) {
-              onUpdateReminder(activeDialogReminder.reminderId, resolvedTitle, h, m)
+              onUpdateReminder(activeDialogReminder.reminderId, trimmedTitle, validHour, validMinute)
             } else {
-              onAddReminder(resolvedTitle, h, m)
+              onAddReminder(trimmedTitle, validHour, validMinute)
             }
             showAddDialog = false
             editingReminder = null
@@ -536,6 +563,7 @@ fun LanguageSettingsScreen(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
+        .verticalScroll(rememberScrollState())
         .padding(spacing.screenPadding)
         .testTag("language_settings_screen"),
       verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -556,17 +584,22 @@ fun LanguageSettingsScreen(
           strings.languageEnglishDesc
         }
         ObsidianCard(
-          onClick = { onSelectLanguage(lang) },
           containerColor = if (selected) FAdminColors.CharcoalContainer else FAdminColors.GraphiteSurface,
           borderColor = if (selected) FAdminColors.SapphireAccent else FAdminColors.SlateBorderSubtle,
-          modifier = Modifier.testTag("language_option_${lang.code}"),
+          modifier = Modifier
+            .selectable(
+              selected = selected,
+              role = Role.RadioButton,
+              onClick = { onSelectLanguage(lang) },
+            )
+            .testTag("language_option_${lang.code}"),
         ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
               Text(
                 text = lang.nativeLabel,
                 style = MaterialTheme.typography.titleMedium,
@@ -581,7 +614,7 @@ fun LanguageSettingsScreen(
             }
             RadioButton(
               selected = selected,
-              onClick = { onSelectLanguage(lang) },
+              onClick = null,
               colors = RadioButtonDefaults.colors(
                 selectedColor = FAdminColors.SapphireAccent,
                 unselectedColor = FAdminColors.InkMuted,

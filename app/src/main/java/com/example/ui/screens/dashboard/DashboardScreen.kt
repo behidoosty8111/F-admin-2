@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +41,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,7 +105,9 @@ fun DashboardScreen(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Row(
-          modifier = Modifier.weight(1f),
+          modifier = Modifier
+            .weight(1f)
+            .padding(end = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -291,7 +298,10 @@ fun DashboardScreen(
                 modifier = Modifier
                   .fillMaxWidth()
                   .height(6.dp)
-                  .clip(RoundedCornerShape(3.dp)),
+                  .clip(RoundedCornerShape(3.dp))
+                  .semantics {
+                    contentDescription = strings.progressPercentContentDescription(metrics.continueLessonPercent)
+                  },
                 color = FAdminColors.SapphireAccent,
                 trackColor = FAdminColors.CharcoalHigh,
               )
@@ -373,38 +383,85 @@ fun DashboardScreen(
     item {
       SectionHeader(title = strings.dashboardQuickActionsTitle)
       Spacer(modifier = Modifier.height(8.dp))
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        QuickShortcutTile(
-          label = strings.openDailyLearningAction,
-          icon = Icons.Outlined.CalendarToday,
-          onClick = onOpenDailyLearning,
-          modifier = Modifier.weight(1f),
-          testTag = "shortcut_daily_learning",
-        )
-        QuickShortcutTile(
-          label = strings.openAssessmentsAction,
-          icon = Icons.AutoMirrored.Outlined.Assignment,
-          onClick = onOpenAssessments,
-          modifier = Modifier.weight(1f),
-          testTag = "shortcut_assessments",
-        )
-        QuickShortcutTile(
-          label = strings.openHistoryAction,
-          icon = Icons.Outlined.History,
-          onClick = onOpenHistory,
-          modifier = Modifier.weight(1f),
-          testTag = "shortcut_history",
-        )
-        QuickShortcutTile(
-          label = strings.openContentManagerAction,
-          icon = Icons.Outlined.FolderZip,
-          onClick = onOpenContentManagement,
-          modifier = Modifier.weight(1f),
-          testTag = "shortcut_content",
-        )
+      val fontScale = LocalDensity.current.fontScale
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useTwoByTwoGrid = maxWidth < 380.dp || fontScale > 1.25f
+        if (useTwoByTwoGrid) {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              QuickShortcutTile(
+                label = strings.openDailyLearningAction,
+                icon = Icons.Outlined.CalendarToday,
+                onClick = onOpenDailyLearning,
+                modifier = Modifier.weight(1f),
+                testTag = "shortcut_daily_learning",
+              )
+              QuickShortcutTile(
+                label = strings.openAssessmentsAction,
+                icon = Icons.AutoMirrored.Outlined.Assignment,
+                onClick = onOpenAssessments,
+                modifier = Modifier.weight(1f),
+                testTag = "shortcut_assessments",
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              QuickShortcutTile(
+                label = strings.openHistoryAction,
+                icon = Icons.Outlined.History,
+                onClick = onOpenHistory,
+                modifier = Modifier.weight(1f),
+                testTag = "shortcut_history",
+              )
+              QuickShortcutTile(
+                label = strings.openContentManagerAction,
+                icon = Icons.Outlined.FolderZip,
+                onClick = onOpenContentManagement,
+                modifier = Modifier.weight(1f),
+                testTag = "shortcut_content",
+              )
+            }
+          }
+        } else {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            QuickShortcutTile(
+              label = strings.openDailyLearningAction,
+              icon = Icons.Outlined.CalendarToday,
+              onClick = onOpenDailyLearning,
+              modifier = Modifier.weight(1f),
+              testTag = "shortcut_daily_learning",
+            )
+            QuickShortcutTile(
+              label = strings.openAssessmentsAction,
+              icon = Icons.AutoMirrored.Outlined.Assignment,
+              onClick = onOpenAssessments,
+              modifier = Modifier.weight(1f),
+              testTag = "shortcut_assessments",
+            )
+            QuickShortcutTile(
+              label = strings.openHistoryAction,
+              icon = Icons.Outlined.History,
+              onClick = onOpenHistory,
+              modifier = Modifier.weight(1f),
+              testTag = "shortcut_history",
+            )
+            QuickShortcutTile(
+              label = strings.openContentManagerAction,
+              icon = Icons.Outlined.FolderZip,
+              onClick = onOpenContentManagement,
+              modifier = Modifier.weight(1f),
+              testTag = "shortcut_content",
+            )
+          }
+        }
       }
     }
 
@@ -442,7 +499,10 @@ fun DashboardScreen(
           modifier = Modifier
             .fillMaxWidth()
             .height(6.dp)
-            .clip(RoundedCornerShape(3.dp)),
+            .clip(RoundedCornerShape(3.dp))
+            .semantics {
+              contentDescription = strings.progressPercentContentDescription((ratio * 100).toInt())
+            },
           color = FAdminColors.SapphireAccent,
           trackColor = FAdminColors.CharcoalHigh,
         )
@@ -504,7 +564,7 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                   Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
@@ -556,8 +616,13 @@ fun DashboardScreen(
               ) {
                 Text(
                   text = reminder.title,
-                  style = MaterialTheme.typography.titleMedium,
+                  style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                   color = FAdminColors.InkPrimary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
                 )
                 StatusPill(
                   text = String.format(
@@ -638,7 +703,9 @@ fun DashboardScreen(
                   text = entryTitle,
                   style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
                   color = FAdminColors.InkPrimary,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -682,17 +749,17 @@ private fun QuickShortcutTile(
     color = FAdminColors.GraphiteSurface,
     border = BorderStroke(1.dp, FAdminColors.SlateBorderSubtle),
     modifier = modifier
-      .heightIn(min = 76.dp)
+      .heightIn(min = 80.dp)
       .testTag(testTag),
   ) {
     Column(
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center,
     ) {
       Icon(
         imageVector = icon,
-        contentDescription = label,
+        contentDescription = null,
         tint = FAdminColors.SapphireAccent,
         modifier = Modifier.size(22.dp),
       )
@@ -701,7 +768,8 @@ private fun QuickShortcutTile(
         text = label,
         style = MaterialTheme.typography.labelSmall,
         color = FAdminColors.InkPrimary,
-        maxLines = 1,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
     }

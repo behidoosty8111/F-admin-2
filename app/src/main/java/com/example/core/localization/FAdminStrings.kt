@@ -7,6 +7,8 @@ interface FAdminStrings {
   val appName: String
   val appSubtitle: String
   val backContentDescription: String
+  val loadingContentDescription: String
+  val progressPercentContentDescription: (percent: Int) -> String
   val switchLanguageAction: String
   val offlineBadge: String
   val phaseFoundationBadge: String
@@ -136,6 +138,7 @@ interface FAdminStrings {
   val readerLockedBody: String
   val readerExercisesSectionTitle: String
   val readerExercisesChecklistHint: String
+  val readerExerciseToggleHint: (title: String) -> String
   val readerEndReachedBadge: String
   val readerCompletionCardTitle: String
   val readerCompletionBlockedContent: String
@@ -170,6 +173,8 @@ interface FAdminStrings {
   val readerNoteEditDesc: String
   val readerNoteDeleteDesc: String
   val readerCloseAction: String
+  val readerNativeWorkflowTipTitle: String
+  val readerNativeWorkflowTipBody: String
 
   // Bookmarks & Localized History
   val bookmarksSectionTitle: String
@@ -325,6 +330,9 @@ interface FAdminStrings {
   val remindersDefaultTitle: String
   val remindersHourLabel: String
   val remindersMinuteLabel: String
+  val remindersInvalidTitleError: String
+  val remindersInvalidHourError: String
+  val remindersInvalidMinuteError: String
   val remindersPermissionTitle: String
   val remindersPermissionBody: String
   val remindersPermissionGrant: String
@@ -495,6 +503,8 @@ object EnglishFAdminStrings : FAdminStrings {
   override val appName = "F ADMIN"
   override val appSubtitle = "Instagram Account Management Academy"
   override val backContentDescription = "Navigate back"
+  override val loadingContentDescription = "Loading content"
+  override val progressPercentContentDescription: (Int) -> String = { percent -> "$percent% progress" }
   override val switchLanguageAction = "Language"
   override val offlineBadge = "100% Offline-First"
   override val phaseFoundationBadge = "Unified Local Academy"
@@ -614,6 +624,7 @@ object EnglishFAdminStrings : FAdminStrings {
   override val readerLockedBody = "Sequential progression requires completing the previous lesson or prerequisite level before reading this lesson."
   override val readerExercisesSectionTitle = "Practical Exercises"
   override val readerExercisesChecklistHint = "Complete all practical tasks before marking this lesson as completed."
+  override val readerExerciseToggleHint: (String) -> String = { title -> "Toggle exercise: $title" }
   override val readerEndReachedBadge = "End of lesson reached"
   override val readerCompletionCardTitle = "Lesson Completion"
   override val readerCompletionBlockedContent = "Valid readable lesson content is required before completion."
@@ -648,6 +659,8 @@ object EnglishFAdminStrings : FAdminStrings {
   override val readerNoteEditDesc = "Edit note"
   override val readerNoteDeleteDesc = "Delete note"
   override val readerCloseAction = "Close"
+  override val readerNativeWorkflowTipTitle = "Native Instagram Workflow Tip"
+  override val readerNativeWorkflowTipBody = "Keep Instagram's native Professional Dashboard, Insights, and Settings screens ready to inspect each concept first-hand without relying on third-party tools."
   override val bookmarksSectionTitle = "Bookmarked Lessons"
   override val bookmarksEmptyBody = "No lessons bookmarked yet. Bookmark any lesson inside the reader to revisit it quickly."
   override val historyDayLabel: (Long) -> String = { day -> "Day $day" }
@@ -787,6 +800,9 @@ object EnglishFAdminStrings : FAdminStrings {
   override val remindersDefaultTitle = "Daily Instagram Study"
   override val remindersHourLabel = "Hour (0-23)"
   override val remindersMinuteLabel = "Minute (0-59)"
+  override val remindersInvalidTitleError = "Enter a reminder title."
+  override val remindersInvalidHourError = "Enter an hour from 0 to 23."
+  override val remindersInvalidMinuteError = "Enter a minute from 0 to 59."
   override val remindersPermissionTitle = "Notification Permission"
   override val remindersPermissionBody = "Grant notification permission so local study alarms can alert this device on Android 13+."
   override val remindersPermissionGrant = "Allow Notifications"
@@ -1014,6 +1030,8 @@ object PersianFAdminStrings : FAdminStrings {
   override val appName = "F ADMIN"
   override val appSubtitle = "آکادمی جامع مدیریت حرفه‌ای اینستاگرام"
   override val backContentDescription = "بازگشت"
+  override val loadingContentDescription = "در حال بارگذاری محتوا"
+  override val progressPercentContentDescription: (Int) -> String = { percent -> "$percent درصد پیشرفت" }
   override val switchLanguageAction = "زبان"
   override val offlineBadge = "۱۰۰٪ آفلاین و مستقل"
   override val phaseFoundationBadge = "محیط یادگیری یکپارچه"
@@ -1133,6 +1151,7 @@ object PersianFAdminStrings : FAdminStrings {
   override val readerLockedBody = "طبق ترتیب آموزشی دوره، ابتدا باید درس یا سطح پیش‌نیاز را تکمیل کنید تا دسترسی به این درس باز شود."
   override val readerExercisesSectionTitle = "تمرین‌های عملی"
   override val readerExercisesChecklistHint = "تمام تمرین‌های عملی این بخش را پیش از ثبت تکمیل درس انجام دهید."
+  override val readerExerciseToggleHint: (String) -> String = { title -> "تغییر وضعیت تمرین: $title" }
   override val readerEndReachedBadge = "به پایان محتوای درس رسیدید"
   override val readerCompletionCardTitle = "تکمیل درس"
   override val readerCompletionBlockedContent = "برای تکمیل درس، وجود محتوای معتبر الزامی است."
@@ -1167,6 +1186,8 @@ object PersianFAdminStrings : FAdminStrings {
   override val readerNoteEditDesc = "ویرایش یادداشت"
   override val readerNoteDeleteDesc = "حذف یادداشت"
   override val readerCloseAction = "بستن"
+  override val readerNativeWorkflowTipTitle = "نکته کاربردی ابزارهای بومی اینستاگرام"
+  override val readerNativeWorkflowTipBody = "برای تمرین عملی هر بخش، داشبورد حرفه‌ای (Professional Dashboard)، آمار بومی (Insights) و تنظیمات خود اینستاگرام را بدون استفاده از ابزارهای جانبی بررسی کنید."
   override val bookmarksSectionTitle = "درس‌های نشانک‌شده"
   override val bookmarksEmptyBody = "هنوز درسی نشانک‌گذاری نشده است. برای دسترسی سریع، هر درسی را داخل درس‌خوان نشانک کنید."
   override val historyDayLabel: (Long) -> String = { day -> "روز $day" }
@@ -1306,6 +1327,9 @@ object PersianFAdminStrings : FAdminStrings {
   override val remindersDefaultTitle = "مطالعه روزانه اینستاگرام"
   override val remindersHourLabel = "ساعت (۰ تا ۲۳)"
   override val remindersMinuteLabel = "دقیقه (۰ تا ۵۹)"
+  override val remindersInvalidTitleError = "عنوان یادآور را وارد کنید."
+  override val remindersInvalidHourError = "ساعت باید بین ۰ تا ۲۳ باشد."
+  override val remindersInvalidMinuteError = "دقیقه باید بین ۰ تا ۵۹ باشد."
   override val remindersPermissionTitle = "مجوز اعلان دستگاه"
   override val remindersPermissionBody = "برای ارسال یادآورهای محلی در اندروید ۱۳ و بالاتر، مجوز اعلان را تایید کنید."
   override val remindersPermissionGrant = "تایید مجوز اعلان"

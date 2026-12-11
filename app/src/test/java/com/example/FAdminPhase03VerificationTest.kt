@@ -942,7 +942,7 @@ class FAdminPhase03VerificationTest {
 
     composeRule.waitUntil(5_000) {
       ShadowLooper.idleMainLooper()
-      composeRule.onAllNodesWithTag("assessment_result_screen").fetchSemanticsNodes().isNotEmpty()
+      composeRule.onAllNodesWithTag("assessment_result_score_card").fetchSemanticsNodes().isNotEmpty()
     }
     composeRule.onNodeWithText("100%").assertIsDisplayed()
     composeRule.onNodeWithTag("assessment_result_pass_badge").assertIsDisplayed()

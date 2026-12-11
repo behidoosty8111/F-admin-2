@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -55,8 +56,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -247,7 +257,9 @@ fun AssessmentIntroScreen(
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
   val lang = LocalAppLanguage.current
-  val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+  val dateFormat = remember(lang) {
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, lang.javaLocale())
+  }
 
   LaunchedEffect(actionState.lastStartOutcome) {
     val outcome = actionState.lastStartOutcome ?: return@LaunchedEffect
@@ -649,8 +661,14 @@ fun AssessmentPlayerScreen(
                         text = strings.assessmentQuestionProgressLabel(currentIndex + 1, totalQuestions),
                         style = MaterialTheme.typography.titleSmall,
                         color = FAdminColors.InkPrimary,
+                        modifier = Modifier
+                          .weight(1f)
+                          .padding(end = 8.dp),
                       )
-                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                      ) {
                         StatusPill(
                           text = strings.assessmentAnsweredCountLabel(answeredCount, totalQuestions),
                           accentColor = FAdminColors.SapphireAccent,
@@ -673,14 +691,18 @@ fun AssessmentPlayerScreen(
                       }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
+                    val questionProgressRatio = if (totalQuestions > 0) {
+                      ((currentIndex + 1).toFloat() / totalQuestions.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
                     LinearProgressIndicator(
-                      progress = {
-                        if (totalQuestions > 0) ((currentIndex + 1).toFloat() / totalQuestions.toFloat()).coerceIn(0f, 1f) else 0f
-                      },
+                      progress = { questionProgressRatio },
                       modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                        .clip(RoundedCornerShape(3.dp))
+                        .semantics {
+                          contentDescription = strings.progressPercentContentDescription((questionProgressRatio * 100).toInt())
+                        },
                       color = FAdminColors.SapphireAccent,
                       trackColor = FAdminColors.CharcoalHigh,
                     )
@@ -790,6 +812,10 @@ fun AssessmentPlayerScreen(
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
                             .clip(MaterialTheme.shapes.medium)
+                            .semantics(mergeDescendants = true) {
+                              role = Role.RadioButton
+                              selected = isSelected
+                            }
                             .clickable(enabled = !showRevealedPractice && !actionState.isSubmitting) {
                               onSelectAnswer(
                                 catalogItem.assessment.assessmentId,
@@ -1138,7 +1164,10 @@ fun AssessmentPlayerScreen(
                       )
                     },
                     dismissButton = {
-                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                      FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                      ) {
                         TextButton(
                           onClick = {
                             showExitDialog = false
@@ -1179,7 +1208,9 @@ fun AssessmentResultScreen(
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
   val lang = LocalAppLanguage.current
-  val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+  val dateFormat = remember(lang) {
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, lang.javaLocale())
+  }
 
   LaunchedEffect(actionState.lastStartOutcome) {
     val outcome = actionState.lastStartOutcome ?: return@LaunchedEffect
@@ -1300,31 +1331,92 @@ fun AssessmentResultScreen(
           }
 
           item {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-              MetricTile(
-                label = strings.assessmentCorrectLabel,
-                value = "${attempt.correctCount}",
-                icon = Icons.Outlined.CheckCircle,
-                accentColor = FAdminColors.EmeraldSuccess,
-                modifier = Modifier.weight(1f),
-              )
-              MetricTile(
-                label = strings.assessmentIncorrectLabel,
-                value = "${attempt.incorrectCount}",
-                icon = Icons.Outlined.HighlightOff,
-                accentColor = FAdminColors.CrimsonError,
-                modifier = Modifier.weight(1f),
-              )
-              MetricTile(
-                label = strings.assessmentUnansweredLabel,
-                value = "${attempt.unansweredCount}",
-                icon = Icons.Outlined.Timer,
-                accentColor = FAdminColors.AmberWarning,
-                modifier = Modifier.weight(1f),
-              )
+            val fontScale = LocalDensity.current.fontScale
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+              if (fontScale > 1.25f) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                  ) {
+                    MetricTile(
+                      label = strings.assessmentCorrectLabel,
+                      value = "${attempt.correctCount}",
+                      icon = Icons.Outlined.CheckCircle,
+                      accentColor = FAdminColors.EmeraldSuccess,
+                      modifier = Modifier.weight(1f),
+                    )
+                    MetricTile(
+                      label = strings.assessmentIncorrectLabel,
+                      value = "${attempt.incorrectCount}",
+                      icon = Icons.Outlined.HighlightOff,
+                      accentColor = FAdminColors.CrimsonError,
+                      modifier = Modifier.weight(1f),
+                    )
+                  }
+                  MetricTile(
+                    label = strings.assessmentUnansweredLabel,
+                    value = "${attempt.unansweredCount}",
+                    icon = Icons.Outlined.Timer,
+                    accentColor = FAdminColors.AmberWarning,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                }
+              } else if (maxWidth < 400.dp) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                  CompactResultStatTile(
+                    label = strings.assessmentCorrectLabel,
+                    value = "${attempt.correctCount}",
+                    icon = Icons.Outlined.CheckCircle,
+                    accentColor = FAdminColors.EmeraldSuccess,
+                    modifier = Modifier.weight(1f),
+                  )
+                  CompactResultStatTile(
+                    label = strings.assessmentIncorrectLabel,
+                    value = "${attempt.incorrectCount}",
+                    icon = Icons.Outlined.HighlightOff,
+                    accentColor = FAdminColors.CrimsonError,
+                    modifier = Modifier.weight(1f),
+                  )
+                  CompactResultStatTile(
+                    label = strings.assessmentUnansweredLabel,
+                    value = "${attempt.unansweredCount}",
+                    icon = Icons.Outlined.Timer,
+                    accentColor = FAdminColors.AmberWarning,
+                    modifier = Modifier.weight(1f),
+                  )
+                }
+              } else {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                  MetricTile(
+                    label = strings.assessmentCorrectLabel,
+                    value = "${attempt.correctCount}",
+                    icon = Icons.Outlined.CheckCircle,
+                    accentColor = FAdminColors.EmeraldSuccess,
+                    modifier = Modifier.weight(1f),
+                  )
+                  MetricTile(
+                    label = strings.assessmentIncorrectLabel,
+                    value = "${attempt.incorrectCount}",
+                    icon = Icons.Outlined.HighlightOff,
+                    accentColor = FAdminColors.CrimsonError,
+                    modifier = Modifier.weight(1f),
+                  )
+                  MetricTile(
+                    label = strings.assessmentUnansweredLabel,
+                    value = "${attempt.unansweredCount}",
+                    icon = Icons.Outlined.Timer,
+                    accentColor = FAdminColors.AmberWarning,
+                    modifier = Modifier.weight(1f),
+                  )
+                }
+              }
             }
           }
 
@@ -1652,3 +1744,53 @@ private fun optionPrefix(index: Int, lang: AppLanguage): String =
       else -> "D"
     }
   }
+
+@Composable
+private fun CompactResultStatTile(
+  label: String,
+  value: String,
+  icon: ImageVector,
+  accentColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  ObsidianCard(
+    modifier = modifier,
+    containerColor = FAdminColors.CharcoalContainer,
+    borderColor = FAdminColors.SlateBorder,
+    contentPadding = 12.dp,
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Box(
+        modifier = Modifier
+          .size(28.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(accentColor.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = accentColor,
+          modifier = Modifier.size(16.dp),
+        )
+      }
+      Text(
+        text = value,
+        style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
+        color = FAdminColors.InkPrimary,
+        maxLines = 1,
+      )
+    }
+    Spacer(modifier = Modifier.height(6.dp))
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = FAdminColors.InkSecondary,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}

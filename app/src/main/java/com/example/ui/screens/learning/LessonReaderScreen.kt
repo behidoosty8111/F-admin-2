@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -36,9 +38,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -70,6 +70,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +86,7 @@ import com.example.core.designsystem.components.SectionHeader
 import com.example.core.designsystem.components.SecondaryCharcoalButton
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.localization.AppLanguage
+import com.example.core.localization.formatLocalizedDateTime
 import com.example.data.curriculum.CurriculumResourceState
 import com.example.data.curriculum.LessonAdjacentRef
 import com.example.data.curriculum.LessonProgressStatus
@@ -102,9 +105,6 @@ import com.example.ui.theme.LocalFAdminStrings
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 
 private const val KEY_END_OF_LESSON_MARKER = "end_of_lesson_marker"
 private const val BLOCK_KEY_PREFIX = "lesson_block_item_"
@@ -135,6 +135,7 @@ fun LessonReaderScreen(
   onUpdateNote: (noteId: Long, noteText: String) -> Unit,
   onDeleteNote: (noteId: Long) -> Unit,
   onOpenAssessment: (String) -> Unit = {},
+  showLearningTips: Boolean = true,
 ) {
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
@@ -182,10 +183,12 @@ fun LessonReaderScreen(
   }
 
   // One-shot restore of saved reading position when unlocked lesson opens.
+  val showNativeWorkflowTip = showLearningTips && !isLocked && readerData != null && !readerData.isDeprecatedArchive
   val headerItemsBeforeBlocks = 1 +
     (if (readerData?.isDeprecatedArchive == true) 1 else 0) +
-    (if ((readerData?.lessonNode?.objectives?.isNotEmpty()) == true) 1 else 0)
-  LaunchedEffect(lessonId, isLocked, parsedBlocks.size) {
+    (if ((readerData?.lessonNode?.objectives?.isNotEmpty()) == true) 1 else 0) +
+    (if (showNativeWorkflowTip) 1 else 0)
+  LaunchedEffect(lessonId, isLocked, parsedBlocks.size, headerItemsBeforeBlocks) {
     val data = readerData ?: return@LaunchedEffect
     if (hasRestoredPosition) return@LaunchedEffect
     if (isLocked) {
@@ -324,7 +327,7 @@ fun LessonReaderScreen(
                 },
               ) {
                 Icon(
-                  imageVector = Icons.Outlined.StickyNote2,
+                  imageVector = Icons.AutoMirrored.Outlined.StickyNote2,
                   contentDescription = strings.readerNotesButtonDesc,
                   tint = if (readerData.notes.isNotEmpty()) FAdminColors.SapphireAccent else FAdminColors.InkPrimary,
                 )
@@ -360,7 +363,7 @@ fun LessonReaderScreen(
             FAdminEmptyState(
               title = strings.hierarchyMissingTitle,
               description = strings.hierarchyMissingBody,
-              icon = Icons.Outlined.MenuBook,
+              icon = Icons.AutoMirrored.Outlined.MenuBook,
               actionLabel = strings.readerReturnToCurriculumAction,
               onAction = onReturnToCurriculum,
               actionTestTag = "lesson_missing_return_curriculum_btn",
@@ -492,13 +495,50 @@ fun LessonReaderScreen(
                 }
               }
 
+              // Optional Native Workflow Tip (controlled by StudyPreferences.showLearningTips)
+              if (showNativeWorkflowTip) {
+                item(key = "lesson_reader_native_workflow_tip") {
+                  ObsidianCard(
+                    modifier = Modifier.testTag("lesson_native_workflow_tip_card"),
+                    containerColor = FAdminColors.SapphireContainer.copy(alpha = 0.42f),
+                    borderColor = FAdminColors.SapphireAccent.copy(alpha = 0.45f),
+                    contentPadding = spacing.cardPadding,
+                  ) {
+                    Row(
+                      horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      verticalAlignment = Alignment.Top,
+                    ) {
+                      Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = FAdminColors.SapphireAccent,
+                        modifier = Modifier.size(20.dp),
+                      )
+                      Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                          text = strings.readerNativeWorkflowTipTitle,
+                          style = MaterialTheme.typography.titleSmall,
+                          color = FAdminColors.SapphireBright,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                          text = strings.readerNativeWorkflowTipBody,
+                          style = MaterialTheme.typography.bodySmall,
+                          color = FAdminColors.InkSecondary,
+                        )
+                      }
+                    }
+                  }
+                }
+              }
+
               // 2..N: Lesson Content Blocks or Empty Content State
               if (parsedBlocks.isEmpty()) {
                 item(key = "lesson_reader_empty_content") {
                   FAdminEmptyState(
                     title = strings.readerContentEmptyTitle,
                     description = strings.readerContentEmptyBody,
-                    icon = Icons.Outlined.MenuBook,
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
                     modifier = Modifier.testTag("lesson_reader_empty_content"),
                   )
                 }
@@ -714,6 +754,9 @@ private fun ReaderProgressStickyBar(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Row(
+        modifier = Modifier
+          .weight(1f)
+          .padding(end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -727,6 +770,8 @@ private fun ReaderProgressStickyBar(
             text = "· ${strings.readerBlockCounterLabel(currentSection, totalSections)}",
             style = MaterialTheme.typography.labelSmall,
             color = FAdminColors.InkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
@@ -753,7 +798,10 @@ private fun ReaderProgressStickyBar(
       modifier = Modifier
         .fillMaxWidth()
         .height(6.dp)
-        .clip(RoundedCornerShape(3.dp)),
+        .clip(RoundedCornerShape(3.dp))
+        .semantics {
+          contentDescription = strings.progressPercentContentDescription(percent)
+        },
       color = if (percent >= 100) FAdminColors.EmeraldSuccess else FAdminColors.SapphireAccent,
       trackColor = FAdminColors.CharcoalHigh,
     )
@@ -980,7 +1028,9 @@ private fun PracticalExercisesCard(
                 uncheckedColor = FAdminColors.InkSecondary,
                 checkmarkColor = FAdminColors.ObsidianDeep,
               ),
-              modifier = Modifier.testTag("lesson_exercise_checkbox_${exercise.exerciseId}"),
+              modifier = Modifier
+                .semantics { contentDescription = strings.readerExerciseToggleHint(exTitle) }
+                .testTag("lesson_exercise_checkbox_${exercise.exerciseId}"),
             )
             Column(modifier = Modifier.weight(1f)) {
               Text(
@@ -1049,12 +1099,12 @@ private fun LessonCompletionSectionCard(
   onRequestConfirm: () -> Unit,
 ) {
   val strings = LocalFAdminStrings.current
-  val isValidlyCompleted = status == LessonProgressStatus.COMPLETED && completedAt != null && completedAt > 0L
+  val lang = LocalAppLanguage.current
+  val validCompletedAt = completedAt?.takeIf { status == LessonProgressStatus.COMPLETED && it > 0L }
 
-  if (isValidlyCompleted) {
-    val formattedDate = remember(completedAt) {
-      DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
-        .format(Date(completedAt!!))
+  if (validCompletedAt != null) {
+    val formattedDate = remember(validCompletedAt, lang) {
+      formatLocalizedDateTime(validCompletedAt, lang)
     }
     ObsidianCard(
       modifier = Modifier.testTag("lesson_completed_card"),

@@ -2,6 +2,7 @@ package com.example.notifications
 
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -65,10 +66,10 @@ object ReminderIntents {
   const val DEST_REMINDERS = "reminders"
 
   fun reminderAlarmUri(reminderId: Long): Uri =
-    Uri.parse("fadmin://reminder/$reminderId")
+    "fadmin://reminder/$reminderId".toUri()
 
   fun reminderOpenUri(reminderId: Long, destination: String): Uri =
-    Uri.parse("fadmin://open/$destination?reminderId=$reminderId")
+    "fadmin://open/$destination?reminderId=$reminderId".toUri()
 
   fun alarmRequestCode(reminderId: Long): Int =
     ((reminderId * 31L).toInt() and 0x7FFFFFFF).coerceAtLeast(1)
@@ -77,7 +78,7 @@ object ReminderIntents {
     ((reminderId * 31L).toInt() and 0x7FFFFFFF).coerceAtLeast(1)
 
   fun legacyAlarmUri(legacyUserId: Long, reminderId: Long): Uri =
-    Uri.parse("fadmin://reminder/$legacyUserId/$reminderId")
+    "fadmin://reminder/$legacyUserId/$reminderId".toUri()
 
   fun legacyAlarmRequestCode(legacyUserId: Long, reminderId: Long): Int =
     ((reminderId * 31L + legacyUserId).toInt() and 0x7FFFFFFF)

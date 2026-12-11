@@ -1,21 +1,37 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# F ADMIN Release R8 / ProGuard Configuration
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve stack trace metadata cleanly while obfuscating release binaries
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Entry points declared in AndroidManifest.xml
+-keep class com.example.FAdminApplication { *; }
+-keep class com.example.MainActivity { *; }
+-keep class com.example.notifications.ReminderAlarmReceiver { *; }
+-keep class com.example.notifications.ReminderRescheduleReceiver { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Navigation Compose type-safe routes & kotlinx.serialization payloads
+-keep,includedescriptorclasses class com.example.ui.navigation.** { *; }
+-keep,includedescriptorclasses class com.example.domain.contentimport.** { *; }
+-keep,includedescriptorclasses class com.example.domain.assessment.** { *; }
+-keepclasseswithmembers class com.example.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclassmembers class com.example.** {
+    *** Companion;
+}
+-keep,includedescriptorclasses class com.example.**$$serializer { *; }
+
+# Room database, DAOs, and entities
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class com.example.data.local.db.entity.** { *; }
+-keep @androidx.room.Dao interface com.example.data.local.db.dao.** { *; }
+-keep class com.example.data.local.db.FAdminDatabase { *; }
+-keep class com.example.data.local.db.FAdminDatabase_Impl { *; }
+
+# Kotlin Coroutines
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}

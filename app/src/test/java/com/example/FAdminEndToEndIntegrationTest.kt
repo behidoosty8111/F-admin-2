@@ -680,7 +680,8 @@ class FAdminEndToEndIntegrationTest {
     composeRule.onNodeWithTag("daily_save_plan_btn").performClick()
     composeRule.waitUntil(5_000) {
       ShadowLooper.idleMainLooper()
-      workspaceViewModel.uiState.value.todayPlan != null
+      workspaceViewModel.uiState.value.todayPlan != null &&
+        workspaceViewModel.uiState.value.dailyPlanSavedFlag
     }
     // Dismiss/elapse the short save snackbar so bottom card CTA is unobstructed
     composeRule.mainClock.advanceTimeBy(4_500)

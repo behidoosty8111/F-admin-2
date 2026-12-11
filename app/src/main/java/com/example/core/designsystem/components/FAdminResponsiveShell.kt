@@ -14,15 +14,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.FAdminColors
@@ -89,8 +90,8 @@ fun FAdminAdaptiveScaffold(
     NavItemSpec(
       destination = PrimaryNavDestination.COURSES,
       label = strings.navCourses,
-      selectedIcon = Icons.Filled.MenuBook,
-      unselectedIcon = Icons.Outlined.MenuBook,
+      selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+      unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
     ),
     NavItemSpec(
       destination = PrimaryNavDestination.PROGRESS,
@@ -138,7 +139,9 @@ fun FAdminAdaptiveScaffold(
               label = {
                 Text(
                   text = item.label,
-                  maxLines = 1,
+                  style = MaterialTheme.typography.labelSmall,
+                  textAlign = TextAlign.Center,
+                  maxLines = 2,
                   overflow = TextOverflow.Ellipsis,
                 )
               },
@@ -209,7 +212,8 @@ fun FAdminAdaptiveScaffold(
                       Text(
                         text = item.label,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                       )
                     },

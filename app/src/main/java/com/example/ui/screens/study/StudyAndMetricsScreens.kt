@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Bookmark
@@ -43,7 +44,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,6 +156,9 @@ fun DailyLearningScreen(
             value = targetMinutes.toFloat(),
             onValueChange = { targetMinutes = ((it / 5f).roundToInt() * 5).coerceIn(5, 120) },
             valueRange = 5f..120f,
+            modifier = Modifier.semantics {
+              contentDescription = "${strings.dailyTargetMinutesLabel}: $targetMinutes ${strings.minutesPerDaySuffix}"
+            },
             colors = SliderDefaults.colors(
               thumbColor = FAdminColors.SapphireAccent,
               activeTrackColor = FAdminColors.IndigoPrimary,
@@ -176,6 +183,9 @@ fun DailyLearningScreen(
             onValueChange = { targetLessons = it.roundToInt().coerceIn(1, 10) },
             valueRange = 1f..10f,
             steps = 8,
+            modifier = Modifier.semantics {
+              contentDescription = "${strings.dailyTargetLessonsLabel}: $targetLessons"
+            },
             colors = SliderDefaults.colors(
               thumbColor = FAdminColors.SapphireAccent,
               activeTrackColor = FAdminColors.IndigoPrimary,
@@ -234,7 +244,11 @@ fun DailyLearningScreen(
               progress = { minuteRatio },
               modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp),
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .semantics {
+                  contentDescription = strings.progressPercentContentDescription((minuteRatio * 100).toInt())
+                },
               color = FAdminColors.SapphireAccent,
               trackColor = FAdminColors.CharcoalHigh,
             )
@@ -314,7 +328,9 @@ fun AssessmentsScreen(
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
   val lang = LocalAppLanguage.current
-  val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+  val dateFormat = remember(lang) {
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, lang.javaLocale())
+  }
   var selectedTab by remember { mutableIntStateOf(0) }
   val catalogById = remember(assessmentCatalog) {
     assessmentCatalog.associateBy { it.assessment.assessmentId }
@@ -553,7 +569,11 @@ fun LearningProgressScreen(
           progress = { (metrics.overallProgressPercent / 100f).coerceIn(0f, 1f) },
           modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp),
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .semantics {
+              contentDescription = strings.progressPercentContentDescription(metrics.overallProgressPercent)
+            },
           color = FAdminColors.SapphireAccent,
           trackColor = FAdminColors.CharcoalHigh,
         )
@@ -642,7 +662,7 @@ fun LearningProgressScreen(
                   tint = FAdminColors.SapphireAccent,
                   modifier = Modifier.size(20.dp),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                   Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
@@ -706,7 +726,9 @@ fun LearningHistoryScreen(
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
   val lang = LocalAppLanguage.current
-  val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
+  val dateFormat = remember(lang) {
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, lang.javaLocale())
+  }
 
   Scaffold(
     containerColor = FAdminColors.ObsidianDeep,
@@ -779,7 +801,7 @@ fun LearningHistoryScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Column(modifier = Modifier.weight(1f)) {
+              Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                   text = entryTitle,
                   style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),

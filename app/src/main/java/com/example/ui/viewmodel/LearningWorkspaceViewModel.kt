@@ -427,6 +427,12 @@ class LearningWorkspaceViewModel(
     dailyPlanSavedFlag.value = false
   }
 
+  fun prepareTodayCheckIn() {
+    viewModelScope.launch {
+      learningRepository.ensureTodayPlanPrepared()
+    }
+  }
+
   fun addReminder(title: String, hourOfDay: Int, minuteOfHour: Int) {
     if (title.isBlank()) return
     viewModelScope.launch {

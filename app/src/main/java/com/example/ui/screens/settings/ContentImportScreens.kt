@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.example.core.designsystem.components.FAdminEmptyState
@@ -1156,11 +1157,19 @@ private fun MetaRow(label: String, value: String) {
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(text = label, style = MaterialTheme.typography.bodySmall, color = FAdminColors.InkSecondary)
+    Text(
+      text = label,
+      style = MaterialTheme.typography.bodySmall,
+      color = FAdminColors.InkSecondary,
+      modifier = Modifier
+        .weight(1f)
+        .padding(end = 12.dp),
+    )
     Text(
       text = value,
-      style = MaterialTheme.typography.labelMedium,
+      style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Content),
       color = FAdminColors.InkPrimary,
+      textAlign = TextAlign.End,
     )
   }
 }

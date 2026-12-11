@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
     setContent {
       val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
       val reminderLaunch by pendingReminderLaunch.collectAsStateWithLifecycle()
-      FAdminTheme(language = sessionState.language) {
+      FAdminTheme(
+        language = sessionState.language,
+        compactStudyMode = sessionState.studyPreferences.compactStudyMode,
+      ) {
         FAdminAppRoot(
           sessionViewModel = sessionViewModel,
           workspaceViewModel = workspaceViewModel,
