@@ -1,0 +1,6 @@
+{
+  "name": "F ADMIN",
+  "description": "Offline-first Instagram learning and account management education academy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

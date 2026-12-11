@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">F ADMIN</string>
+    <string name="app_tagline">Instagram Account Management Academy</string>
+    <string name="offline_ready_badge">Offline-First Architecture</string>
+</resources>
