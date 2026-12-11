@@ -578,6 +578,8 @@ fun FAdminAppRoot(
       composable<FAdminRoute.ContentManagement> {
         ContentManagementScreen(
           packages = workspaceState.packages,
+          versions = workspaceState.versions,
+          revisions = workspaceState.revisions,
           importHistory = workspaceState.importHistory,
           onOpenJsonImport = { navController.navigate(FAdminRoute.JsonImport) },
           onBack = { navController.popBackStack() },

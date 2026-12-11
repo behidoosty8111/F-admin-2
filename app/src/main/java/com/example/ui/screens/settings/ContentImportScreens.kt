@@ -50,6 +50,8 @@ import com.example.core.localization.AppLanguage
 import com.example.core.localization.FAdminStrings
 import com.example.data.local.db.entity.ContentImportHistoryEntity
 import com.example.data.local.db.entity.ContentPackageEntity
+import com.example.data.local.db.entity.ContentRevisionEntity
+import com.example.data.local.db.entity.ContentVersionEntity
 import com.example.data.repository.ContentArchitectureReadiness
 import com.example.domain.contentimport.ContentPackageContract
 import com.example.domain.contentimport.ImportCompatibilityStatus
@@ -63,8 +65,6 @@ import com.example.ui.theme.LocalFAdminSpacing
 import com.example.ui.theme.LocalFAdminStrings
 import com.example.ui.viewmodel.JsonImportStage
 import com.example.ui.viewmodel.JsonImportUiState
-import java.text.DateFormat
-import java.util.Date
 import java.util.Locale
 
 /** Screen 16: Content Management */
@@ -75,6 +75,8 @@ fun ContentManagementScreen(
   importHistory: List<ContentImportHistoryEntity>,
   onOpenJsonImport: () -> Unit,
   onBack: () -> Unit,
+  versions: List<ContentVersionEntity> = emptyList(),
+  revisions: List<ContentRevisionEntity> = emptyList(),
 ) {
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
@@ -241,49 +243,156 @@ fun ContentManagementScreen(
                 containerColor = pillContainer,
               )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              if (!entry.packageVersionName.isNullOrBlank()) {
-                StatusPill(
-                  text = entry.packageVersionName,
-                  accentColor = FAdminColors.SapphireAccent,
-                  containerColor = FAdminColors.CharcoalContainer,
-                )
-              }
-              if (entry.importedCount > 0) {
-                StatusPill(
-                  text = strings.contentHistoryImportedCountLabel(entry.importedCount),
-                  accentColor = FAdminColors.EmeraldSuccess,
-                  containerColor = FAdminColors.EmeraldContainer,
-                )
-              }
-              if (entry.skippedCount > 0) {
-                StatusPill(
-                  text = strings.contentHistorySkippedCountLabel(entry.skippedCount),
-                  accentColor = FAdminColors.AmberWarning,
-                  containerColor = FAdminColors.AmberContainer,
-                )
-              }
-            }
-            if (!entry.errorDetail.isNullOrBlank()) {
               Spacer(modifier = Modifier.height(8.dp))
-              Text(
-                text = entry.errorDetail,
-                style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-                color = FAdminColors.CrimsonError,
-              )
-            } else if (entry.validationSummary.isNotBlank()) {
-              Spacer(modifier = Modifier.height(6.dp))
-              Text(
-                text = entry.validationSummary,
-                style = MaterialTheme.typography.bodySmall,
-                color = FAdminColors.InkSecondary,
-              )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                StatusPill(
+                  text = strings.contentImportOperationLabel(entry.operationType),
+                  accentColor = FAdminColors.SapphireAccent,
+                  containerColor = FAdminColors.SapphireContainer,
+                )
+                val versionBadgeText = if (
+                  !entry.previousVersionName.isNullOrBlank() &&
+                  !entry.packageVersionName.isNullOrBlank()
+                ) {
+                  strings.contentHistoryVersionTransitionLabel(
+                    entry.previousVersionName,
+                    entry.packageVersionName,
+                  )
+                } else {
+                  entry.packageVersionName
+                }
+                if (!versionBadgeText.isNullOrBlank()) {
+                  StatusPill(
+                    text = versionBadgeText,
+                    accentColor = FAdminColors.SapphireAccent,
+                    containerColor = FAdminColors.CharcoalContainer,
+                  )
+                }
+                if (entry.importedCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistoryImportedCountLabel(entry.importedCount),
+                    accentColor = FAdminColors.EmeraldSuccess,
+                    containerColor = FAdminColors.EmeraldContainer,
+                  )
+                }
+                if (entry.updatedCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistoryUpdatedCountLabel(entry.updatedCount),
+                    accentColor = FAdminColors.SapphireAccent,
+                    containerColor = FAdminColors.SapphireContainer,
+                  )
+                }
+                if (entry.deprecatedCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistoryDeprecatedCountLabel(entry.deprecatedCount),
+                    accentColor = FAdminColors.AmberWarning,
+                    containerColor = FAdminColors.AmberContainer,
+                  )
+                }
+                if (entry.unchangedCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistoryUnchangedCountLabel(entry.unchangedCount),
+                    accentColor = FAdminColors.InkSecondary,
+                    containerColor = FAdminColors.CharcoalContainer,
+                  )
+                }
+                if (entry.conflictCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistoryConflictCountLabel(entry.conflictCount),
+                    accentColor = FAdminColors.CrimsonError,
+                    containerColor = FAdminColors.CrimsonContainer,
+                  )
+                }
+                if (entry.skippedCount > 0) {
+                  StatusPill(
+                    text = strings.contentHistorySkippedCountLabel(entry.skippedCount),
+                    accentColor = FAdminColors.AmberWarning,
+                    containerColor = FAdminColors.AmberContainer,
+                  )
+                }
+              }
+              if (!entry.errorDetail.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                  text = entry.errorDetail,
+                  style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                  color = FAdminColors.CrimsonError,
+                )
+              } else if (entry.validationSummary.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                  text = strings.contentHistorySummaryLabel(
+                    entry.status,
+                    entry.operationType.equals(ContentPackageContract.OPERATION_PACKAGE_UPDATE, ignoreCase = true),
+                    entry.importedCount,
+                    entry.updatedCount,
+                    entry.deprecatedCount,
+                    entry.unchangedCount,
+                    entry.conflictCount,
+                    entry.validationSummary,
+                  ),
+                  style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                  color = FAdminColors.InkSecondary,
+                )
+              }
             }
           }
+        }
+
+      item {
+        SectionHeader(
+          title = strings.contentVersionHistoryTitle,
+          modifier = Modifier.testTag("content_version_history_section"),
+        )
+      }
+
+      if (versions.isEmpty()) {
+        item {
+          ObsidianCard {
+            Text(
+              text = strings.contentVersionHistoryEmpty,
+              style = MaterialTheme.typography.bodyMedium,
+              color = FAdminColors.InkSecondary,
+            )
+          }
+        }
+      } else {
+        items(versions, key = { "ver_${it.versionId}" }) { version ->
+          PackageVersionHistoryCard(
+            version = version,
+            strings = strings,
+            language = language,
+          )
+        }
+      }
+
+      item {
+        SectionHeader(
+          title = strings.contentRevisionsTitle,
+          modifier = Modifier.testTag("content_revisions_section"),
+        )
+      }
+
+      if (revisions.isEmpty()) {
+        item {
+          ObsidianCard {
+            Text(
+              text = strings.contentRevisionsEmpty,
+              style = MaterialTheme.typography.bodyMedium,
+              color = FAdminColors.InkSecondary,
+            )
+          }
+        }
+      } else {
+        items(revisions.take(30), key = { "rev_${it.revisionId}" }) { revision ->
+          ContentRevisionLogCard(
+            revision = revision,
+            strings = strings,
+            language = language,
+          )
         }
       }
     }
@@ -428,10 +537,11 @@ fun JsonImportScreen(
         }
 
         is JsonImportStage.Importing -> {
+          val isUpdate = stage.report.isPackageUpdate
           item {
             ImportProgressCard(
-              title = strings.jsonImportImportingTitle,
-              body = strings.jsonImportImportingBody,
+              title = if (isUpdate) strings.jsonImportUpdatingTitle else strings.jsonImportImportingTitle,
+              body = if (isUpdate) strings.jsonImportUpdatingBody else strings.jsonImportImportingBody,
               testTag = "json_import_importing_card",
             )
           }
@@ -467,8 +577,8 @@ fun JsonImportScreen(
                   )
                   Spacer(modifier = Modifier.height(4.dp))
                   Text(
-                    text = "${stage.failure.displayName} · ${stage.failure.errorCode.name}",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "${stage.failure.displayName} · ${strings.safReadErrorCodeLabel(stage.failure.errorCode.name)}",
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Content),
                     color = FAdminColors.InkSecondary,
                   )
                 }
@@ -493,6 +603,20 @@ fun JsonImportScreen(
           }
           item {
             ValidationVerdictCard(report = report, strings = strings)
+          }
+          report.diffResult?.let { diffResult ->
+            item {
+              PackageUpdateDiffCard(
+                diffResult = diffResult,
+                changelog = report.changelog,
+                installedVersionName = report.installedVersionName,
+                installedVersionCode = report.installedVersionCode,
+                targetVersionName = report.versionName,
+                targetVersionCode = report.versionCode,
+                strings = strings,
+                language = language,
+              )
+            }
           }
           item {
             PackagePreviewCard(report = report, strings = strings, language = language)
@@ -529,7 +653,11 @@ fun JsonImportScreen(
                 )
               }
               PrimarySapphireButton(
-                text = strings.jsonImportConfirmAction,
+                text = if (report.isPackageUpdate) {
+                  strings.jsonImportUpdateConfirmAction
+                } else {
+                  strings.jsonImportConfirmAction
+                },
                 onClick = onRequestConfirmImport,
                 enabled = report.isImportAllowed,
                 icon = Icons.Outlined.CheckCircle,
@@ -554,6 +682,7 @@ fun JsonImportScreen(
           } else {
             pkg.title
           }
+          val isUpdate = stage.result.isPackageUpdate
           item {
             ObsidianCard(
               containerColor = FAdminColors.EmeraldContainer.copy(alpha = 0.65f),
@@ -570,14 +699,25 @@ fun JsonImportScreen(
                   tint = FAdminColors.EmeraldSuccess,
                 )
                 Text(
-                  text = strings.jsonImportSuccessTitle,
+                  text = if (isUpdate) strings.jsonImportUpdateSuccessTitle else strings.jsonImportSuccessTitle,
                   style = MaterialTheme.typography.titleMedium,
                   color = FAdminColors.EmeraldSuccess,
                 )
               }
               Spacer(modifier = Modifier.height(8.dp))
               Text(
-                text = strings.jsonImportSuccessBody(pkgTitle, stage.result.importedRecordCount),
+                text = if (isUpdate) {
+                  strings.jsonImportUpdateSuccessBody(
+                    pkgTitle,
+                    pkg.installedVersionName,
+                    stage.result.importedRecordCount,
+                    stage.result.updatedRecordCount,
+                    stage.result.deprecatedRecordCount,
+                    stage.result.unchangedRecordCount,
+                  )
+                } else {
+                  strings.jsonImportSuccessBody(pkgTitle, stage.result.importedRecordCount)
+                },
                 style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
                 color = FAdminColors.InkPrimary,
               )
@@ -602,6 +742,20 @@ fun JsonImportScreen(
                   testTag = "json_import_reset_btn",
                 )
               }
+            }
+          }
+          report.diffResult?.let { diffResult ->
+            item {
+              PackageUpdateDiffCard(
+                diffResult = diffResult,
+                changelog = report.changelog,
+                installedVersionName = report.installedVersionName,
+                installedVersionCode = report.installedVersionCode,
+                targetVersionName = report.versionName,
+                targetVersionCode = report.versionCode,
+                strings = strings,
+                language = language,
+              )
             }
           }
           item {
@@ -661,19 +815,37 @@ fun JsonImportScreen(
     } else {
       previewReport.packageTitle
     }
+    val isUpdate = previewReport.isPackageUpdate
+    val diff = previewReport.diffResult
     AlertDialog(
       onDismissRequest = onDismissConfirmDialog,
       containerColor = FAdminColors.GraphiteSurface,
       titleContentColor = FAdminColors.InkPrimary,
       modifier = Modifier.testTag("json_import_confirm_dialog"),
-      title = { Text(strings.jsonImportConfirmDialogTitle) },
+      title = {
+        Text(
+          if (isUpdate) strings.jsonImportConfirmUpdateDialogTitle else strings.jsonImportConfirmDialogTitle,
+        )
+      },
       text = {
         Text(
-          text = strings.jsonImportConfirmDialogBody(
-            pkgTitle,
-            previewReport.versionName ?: "1.0",
-            previewReport.previewSummary.newRecordsCount,
-          ),
+          text = if (isUpdate && diff != null) {
+            strings.jsonImportConfirmUpdateDialogBody(
+              pkgTitle,
+              previewReport.installedVersionName ?: "v${previewReport.installedVersionCode ?: 1}",
+              previewReport.versionName ?: "v${previewReport.versionCode ?: 1}",
+              diff.newCount,
+              diff.modifiedCount,
+              diff.removedCount + diff.newlyDeprecatedCount,
+              diff.unchangedCount,
+            )
+          } else {
+            strings.jsonImportConfirmDialogBody(
+              pkgTitle,
+              previewReport.versionName ?: "1.0",
+              previewReport.previewSummary.newRecordsCount,
+            )
+          },
           style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
           color = FAdminColors.InkSecondary,
         )
@@ -683,7 +855,10 @@ fun JsonImportScreen(
           onClick = onConfirmImport,
           modifier = Modifier.testTag("json_import_dialog_confirm_btn"),
         ) {
-          Text(strings.jsonImportConfirmProceedAction, color = FAdminColors.SapphireAccent)
+          Text(
+            if (isUpdate) strings.jsonImportConfirmUpdateProceedAction else strings.jsonImportConfirmProceedAction,
+            color = FAdminColors.SapphireAccent,
+          )
         }
       },
       dismissButton = {
@@ -782,9 +957,12 @@ private fun ValidationVerdictCard(
 
   val compatibilityLabel = when (report.compatibilityStatus) {
     ImportCompatibilityStatus.NEW_PACKAGE -> strings.jsonImportCompatibilityNewBadge
-    ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION -> strings.jsonImportCompatibilityDuplicateBadge
-    ImportCompatibilityStatus.VERSION_CONFLICT_UNSUPPORTED_UPDATE -> strings.jsonImportCompatibilityUpdateUnsupportedBadge
-    ImportCompatibilityStatus.ID_COLLISION_WITH_EXISTING_DATA -> strings.jsonImportCompatibilityConflictBadge
+    ImportCompatibilityStatus.EXACT_DUPLICATE -> strings.jsonImportCompatibilityExactDuplicateBadge
+    ImportCompatibilityStatus.OLDER_VERSION_REJECTED -> strings.jsonImportCompatibilityOlderRejectedBadge
+    ImportCompatibilityStatus.SAME_VERSION_CHECKSUM_CONFLICT -> strings.jsonImportCompatibilityChecksumConflictBadge
+    ImportCompatibilityStatus.COMPATIBLE_NEWER_VERSION -> strings.jsonImportCompatibilityNewerUpdateBadge
+    ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE -> strings.jsonImportCompatibilityIncompatibleBadge
+    ImportCompatibilityStatus.UPDATE_WITH_BLOCKING_CONFLICTS -> strings.jsonImportCompatibilityBlockingConflictsBadge
   }
 
   ObsidianCard(
@@ -819,7 +997,23 @@ private fun ValidationVerdictCard(
         accentColor = FAdminColors.SapphireAccent,
         containerColor = FAdminColors.SapphireContainer,
       )
-      if (report.previewSummary.existingMatchingCount > 0) {
+      if (report.previewSummary.modifiedRecordsCount > 0) {
+        StatusPill(
+          text = strings.jsonImportDiffModifiedLabel(report.previewSummary.modifiedRecordsCount),
+          accentColor = FAdminColors.SapphireAccent,
+          containerColor = FAdminColors.SapphireContainer,
+        )
+      }
+      if (report.previewSummary.removedRecordsCount + report.previewSummary.deprecatedRecordsCount > 0) {
+        StatusPill(
+          text = strings.jsonImportDiffDeprecatedLabel(
+            report.previewSummary.removedRecordsCount + report.previewSummary.deprecatedRecordsCount,
+          ),
+          accentColor = FAdminColors.AmberWarning,
+          containerColor = FAdminColors.AmberContainer,
+        )
+      }
+      if (report.previewSummary.existingMatchingCount > 0 && report.diffResult == null) {
         StatusPill(
           text = strings.jsonImportExistingMatchingLabel(report.previewSummary.existingMatchingCount),
           accentColor = FAdminColors.AmberWarning,
@@ -857,7 +1051,7 @@ private fun PackagePreviewCard(
 
   ObsidianCard(modifier = Modifier.testTag("json_import_preview_card")) {
     Text(
-      text = strings.jsonImportPreviewTitle,
+      text = if (report.isPackageUpdate) strings.jsonImportUpdatePreviewTitle else strings.jsonImportPreviewTitle,
       style = MaterialTheme.typography.labelLarge,
       color = FAdminColors.SapphireAccent,
     )
@@ -979,11 +1173,8 @@ private fun formatByteSize(bytes: Long): String {
   }
 }
 
-private fun formatImportTimestamp(millis: Long, language: AppLanguage): String {
-  val locale = if (language == AppLanguage.PERSIAN) Locale.forLanguageTag("fa-IR") else Locale.US
-  return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
-    .format(Date(millis))
-}
+private fun formatImportTimestamp(millis: Long, language: AppLanguage): String =
+  formatContentTimestamp(millis, language)
 
 private data class QuadResult<A, B, C, D>(
   val first: A,

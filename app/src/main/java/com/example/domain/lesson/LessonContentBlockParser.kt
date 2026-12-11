@@ -343,13 +343,22 @@ object LessonContentBlockParser {
       .ifBlank { localizedMetaString(meta, "alt_text", usePersian) }
       .ifBlank { caption }
 
-    if (assetPath.startsWith("http://", ignoreCase = true) ||
-      assetPath.startsWith("https://", ignoreCase = true)
-    ) {
+    val lowerAsset = assetPath.trim().lowercase()
+    val hasUnsafeSchemeOrPath = lowerAsset.startsWith("http://") ||
+      lowerAsset.startsWith("https://") ||
+      lowerAsset.startsWith("ftp://") ||
+      lowerAsset.startsWith("file://") ||
+      lowerAsset.startsWith("content://") ||
+      lowerAsset.startsWith("javascript:") ||
+      lowerAsset.startsWith("data:") ||
+      assetPath.contains("..") ||
+      assetPath.contains("\\") ||
+      assetPath.trim().startsWith("/")
+    if (hasUnsafeSchemeOrPath) {
       return ParsedLessonBlock.Malformed(
         contentId = contentId,
         rawBlockType = rawBlockType,
-        reason = "Remote image URLs are not permitted in offline mode",
+        reason = "Remote or unsafe asset references are not permitted in offline mode",
       )
     }
 

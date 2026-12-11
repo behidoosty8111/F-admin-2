@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Route
@@ -181,7 +182,9 @@ fun LessonReaderScreen(
   }
 
   // One-shot restore of saved reading position when unlocked lesson opens.
-  val headerItemsBeforeBlocks = 1 + if ((readerData?.lessonNode?.objectives?.isNotEmpty()) == true) 1 else 0
+  val headerItemsBeforeBlocks = 1 +
+    (if (readerData?.isDeprecatedArchive == true) 1 else 0) +
+    (if ((readerData?.lessonNode?.objectives?.isNotEmpty()) == true) 1 else 0)
   LaunchedEffect(lessonId, isLocked, parsedBlocks.size) {
     val data = readerData ?: return@LaunchedEffect
     if (hasRestoredPosition) return@LaunchedEffect
@@ -220,7 +223,7 @@ fun LessonReaderScreen(
       .debounce { snapshot -> if (snapshot.reachedEnd) 0L else 350L }
       .collect { snapshot ->
         val data = latestReaderData ?: return@collect
-        if (data.lessonNode.status == LessonProgressStatus.LOCKED) return@collect
+        if (data.lessonNode.status == LessonProgressStatus.LOCKED || data.isDeprecatedArchive) return@collect
         val hasValidContent = LessonContentBlockParser.hasValidReadableContent(latestBlocks)
         if (!hasValidContent) return@collect
         val now = System.currentTimeMillis()
@@ -246,6 +249,7 @@ fun LessonReaderScreen(
       if (lessonId != null &&
         data != null &&
         data.lessonNode.status != LessonProgressStatus.LOCKED &&
+        !data.isDeprecatedArchive &&
         hasValidContent
       ) {
         val snapshot = extractScrollProgressSnapshot(
@@ -281,6 +285,7 @@ fun LessonReaderScreen(
               onClick = {
                 onSetBookmarked(readerData.lessonNode.lesson.lessonId, !readerData.isBookmarked)
               },
+              enabled = readerData.isBookmarked || !readerData.isDeprecatedArchive,
               modifier = Modifier
                 .size(48.dp)
                 .testTag("lesson_bookmark_btn"),
@@ -440,6 +445,42 @@ fun LessonReaderScreen(
                 )
               }
 
+              if (data.isDeprecatedArchive) {
+                item(key = "lesson_reader_archived_banner") {
+                  ObsidianCard(
+                    modifier = Modifier.testTag("lesson_reader_archived_banner"),
+                    containerColor = FAdminColors.AmberContainer.copy(alpha = 0.55f),
+                    borderColor = FAdminColors.AmberWarning.copy(alpha = 0.55f),
+                    contentPadding = 14.dp,
+                  ) {
+                    Row(
+                      horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      verticalAlignment = Alignment.Top,
+                    ) {
+                      Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = strings.archivedLessonBadge,
+                        tint = FAdminColors.AmberWarning,
+                        modifier = Modifier.size(20.dp),
+                      )
+                      Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                          text = strings.archivedLessonReaderTitle,
+                          style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
+                          color = FAdminColors.AmberWarning,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                          text = strings.archivedLessonReaderBody,
+                          style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                          color = FAdminColors.InkPrimary,
+                        )
+                      }
+                    }
+                  }
+                }
+              }
+
               // 1: Learning Objectives (when present)
               if (data.lessonNode.objectives.isNotEmpty()) {
                 item(key = "lesson_reader_objectives") {
@@ -500,6 +541,7 @@ fun LessonReaderScreen(
                   hasValidContent = hasValidContent,
                   reachedEnd = reachedEnd,
                   allExercisesCompleted = allExercisesCompleted,
+                  isDeprecatedArchive = data.isDeprecatedArchive,
                   completionOutcome = lastCompletionOutcome,
                   onRequestConfirm = { showCompletionConfirmDialog = true },
                 )
@@ -769,6 +811,14 @@ private fun LessonReaderContextHeader(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+      if (data.isDeprecatedArchive) {
+        StatusPill(
+          text = strings.archivedLessonBadge,
+          accentColor = FAdminColors.AmberWarning,
+          containerColor = FAdminColors.AmberContainer,
+          modifier = Modifier.testTag("lesson_reader_archived_pill"),
+        )
+      }
       StatusPill(text = strings.hierarchyMinutesLabel(lesson.estimatedMinutes))
       StatusPill(text = strings.lessonDifficultyLabel(lesson.difficulty))
     }
@@ -994,6 +1044,7 @@ private fun LessonCompletionSectionCard(
   hasValidContent: Boolean,
   reachedEnd: Boolean,
   allExercisesCompleted: Boolean,
+  isDeprecatedArchive: Boolean,
   completionOutcome: LessonCompletionOutcome?,
   onRequestConfirm: () -> Unit,
 ) {
@@ -1049,6 +1100,7 @@ private fun LessonCompletionSectionCard(
   }
 
   val blockerMessage = when {
+    isDeprecatedArchive -> strings.archivedLessonCompletionNote
     !hasValidContent -> strings.readerCompletionBlockedContent
     !reachedEnd -> strings.readerCompletionBlockedEnd
     !allExercisesCompleted -> strings.readerCompletionBlockedExercises
@@ -1061,7 +1113,7 @@ private fun LessonCompletionSectionCard(
     }
     else -> null
   }
-  val canComplete = hasValidContent && reachedEnd && allExercisesCompleted
+  val canComplete = !isDeprecatedArchive && hasValidContent && reachedEnd && allExercisesCompleted
 
   ObsidianCard(
     modifier = Modifier.testTag("lesson_completion_card"),

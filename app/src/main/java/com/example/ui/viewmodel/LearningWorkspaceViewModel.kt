@@ -16,6 +16,7 @@ import com.example.data.local.db.entity.AssessmentAttemptEntity
 import com.example.data.local.db.entity.AssessmentEntity
 import com.example.data.local.db.entity.ContentImportHistoryEntity
 import com.example.data.local.db.entity.ContentPackageEntity
+import com.example.data.local.db.entity.ContentRevisionEntity
 import com.example.data.local.db.entity.ContentVersionEntity
 import com.example.data.local.db.entity.CourseEntity
 import com.example.data.local.db.entity.CourseLevelEntity
@@ -39,8 +40,10 @@ import com.example.data.repository.LearningRepository
 import com.example.data.repository.LessonCompletionOutcome
 import com.example.data.repository.PackageImportExecutionResult
 import com.example.data.repository.SafPackageValidationOutcome
+import com.example.domain.contentimport.AndroidSafJsonFileReader
 import com.example.domain.contentimport.PackageValidationReport
 import com.example.domain.contentimport.SafReadResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,6 +106,7 @@ data class WorkspaceUiState(
   val history: List<LearningHistoryItem> = emptyList(),
   val packages: List<ContentPackageEntity> = emptyList(),
   val versions: List<ContentVersionEntity> = emptyList(),
+  val revisions: List<ContentRevisionEntity> = emptyList(),
   val importHistory: List<ContentImportHistoryEntity> = emptyList(),
   val contentReadiness: ContentArchitectureReadiness = ContentArchitectureReadiness(),
   val dailyPlanSavedFlag: Boolean = false,
@@ -124,6 +128,7 @@ class LearningWorkspaceViewModel(
   val assessmentActionState: StateFlow<AssessmentActionUiState> = _assessmentActionState.asStateFlow()
   private val _jsonImportState = MutableStateFlow(JsonImportUiState())
   val jsonImportState: StateFlow<JsonImportUiState> = _jsonImportState.asStateFlow()
+  private var jsonValidationJob: Job? = null
 
   private val activeCurriculumHierarchyFlow: Flow<Pair<Boolean, List<CourseNode>>> =
     curriculumRepository.observeCurriculumHierarchy()
@@ -171,6 +176,8 @@ class LearningWorkspaceViewModel(
       packages = packages,
       versions = versions,
     )
+  }.combine(contentPackageRepository.observeRevisions()) { base, revisions ->
+    base.copy(revisions = revisions)
   }.combine(contentPackageRepository.observeImportHistory()) { base, importHistory ->
     base.copy(importHistory = importHistory)
   }.combine(assessmentRepository.observeAssessmentCatalog()) { base, catalog ->
@@ -210,6 +217,7 @@ class LearningWorkspaceViewModel(
       history = localRecords.history,
       packages = shared.packages,
       versions = shared.versions,
+      revisions = shared.revisions,
       importHistory = shared.importHistory,
       contentReadiness = contentPackageRepository.readiness,
     )
@@ -458,8 +466,10 @@ class LearningWorkspaceViewModel(
   }
 
   fun onJsonFileSelected(uri: Uri) {
+    if (_jsonImportState.value.stage is JsonImportStage.Importing) return
+    jsonValidationJob?.cancel()
     _jsonImportState.value = JsonImportUiState(stage = JsonImportStage.Validating)
-    viewModelScope.launch {
+    jsonValidationJob = viewModelScope.launch {
       when (val outcome = contentPackageRepository.readAndValidateSafUri(uri)) {
         is SafPackageValidationOutcome.ReadFailure -> {
           _jsonImportState.value = JsonImportUiState(
@@ -476,16 +486,19 @@ class LearningWorkspaceViewModel(
   }
 
   fun onRawJsonPreviewForTest(rawJson: String, fileName: String = "package.json") {
+    if (_jsonImportState.value.stage is JsonImportStage.Importing) return
+    jsonValidationJob?.cancel()
     _jsonImportState.value = JsonImportUiState(stage = JsonImportStage.Validating)
-    viewModelScope.launch {
+    jsonValidationJob = viewModelScope.launch {
+      val rawBytes = rawJson.toByteArray(Charsets.UTF_8)
       val report = contentPackageRepository.validateJsonContent(
         rawJson = rawJson,
         fileMetadata = com.example.domain.contentimport.SafSelectedFileMetadata(
           uriString = "content://test/$fileName",
           displayName = fileName,
           mimeType = "application/json",
-          sizeBytes = rawJson.toByteArray().size.toLong(),
-          sha256Checksum = "test_sha256",
+          sizeBytes = rawBytes.size.toLong(),
+          sha256Checksum = AndroidSafJsonFileReader.sha256Hex(rawBytes),
           rawJson = rawJson,
         ),
       )
@@ -508,7 +521,9 @@ class LearningWorkspaceViewModel(
 
   fun confirmAndImportSelectedPackage() {
     val current = _jsonImportState.value.stage
+    if (current is JsonImportStage.Importing) return
     val report = (current as? JsonImportStage.PreviewReady)?.report ?: return
+    jsonValidationJob?.cancel()
     _jsonImportState.value = JsonImportUiState(
       stage = JsonImportStage.Importing(report),
       showConfirmDialog = false,
@@ -543,6 +558,8 @@ class LearningWorkspaceViewModel(
   }
 
   fun resetJsonImportFlow() {
+    if (_jsonImportState.value.stage is JsonImportStage.Importing) return
+    jsonValidationJob?.cancel()
     _jsonImportState.value = JsonImportUiState()
   }
 
@@ -565,6 +582,7 @@ class LearningWorkspaceViewModel(
     val assessmentCatalog: List<AssessmentCatalogItem> = emptyList(),
     val packages: List<ContentPackageEntity> = emptyList(),
     val versions: List<ContentVersionEntity> = emptyList(),
+    val revisions: List<ContentRevisionEntity> = emptyList(),
     val importHistory: List<ContentImportHistoryEntity> = emptyList(),
   )
 

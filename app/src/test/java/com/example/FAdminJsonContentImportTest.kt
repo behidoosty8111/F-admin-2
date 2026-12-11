@@ -571,7 +571,7 @@ class FAdminJsonContentImportTest {
       assertEquals(35, migratedDb.learnerProgressDao().observeLocalLearnerConfig().first()?.dailyTargetMinutes)
 
       SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { sqlite ->
-        assertEquals(6, sqlite.version)
+        assertEquals(FAdminDatabase.SCHEMA_VERSION, sqlite.version)
       }
     } finally {
       migratedDb.close()
@@ -953,17 +953,18 @@ class FAdminJsonContentImportTest {
     val initialReport = (contentRepo.readAndValidateSafUri(Uri.fromFile(fileV1)) as SafPackageValidationOutcome.Validated).report
     assertTrue(contentRepo.importValidatedPackage(initialReport) is PackageImportExecutionResult.Succeeded)
 
-    // 1. Re-import exact same (packageId, versionCode) -> skipped cleanly
+    // 1. Re-import exact same (packageId, versionCode, checksum) -> skipped cleanly as EXACT_DUPLICATE
     val dupOutcome = contentRepo.readAndValidateSafUri(Uri.fromFile(fileV1), recordFailureInHistory = false)
     val dupReport = (dupOutcome as SafPackageValidationOutcome.Validated).report
     assertEquals(PackageValidationVerdict.INVALID, dupReport.verdict)
-    assertEquals(ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION, dupReport.compatibilityStatus)
+    assertEquals(ImportCompatibilityStatus.EXACT_DUPLICATE, dupReport.compatibilityStatus)
     assertFalse(dupReport.isImportAllowed)
     val dupExec = contentRepo.importValidatedPackage(dupReport)
     assertTrue(dupExec is PackageImportExecutionResult.Rejected)
     assertEquals(1, database.contentManagementDao().getAllContentPackagesOnce().size)
 
-    // 2. Different versionCode of already installed packageId -> blocked cleanly without mutating DB
+    // 2. Newer versionCode (v2) of already installed packageId -> allowed as COMPATIBLE_NEWER_VERSION,
+    // while downgrade / key mismatch is rejected cleanly
     val v2Report = contentRepo.validateJsonContent(
       buildValidPackageJson(
         versionCode = 2,
@@ -976,8 +977,19 @@ class FAdminJsonContentImportTest {
         lesson2Id = "lsn_v2_2",
       )
     )
-    assertEquals(ImportCompatibilityStatus.VERSION_CONFLICT_UNSUPPORTED_UPDATE, v2Report.compatibilityStatus)
-    assertFalse(v2Report.isImportAllowed)
+    assertEquals(ImportCompatibilityStatus.COMPATIBLE_NEWER_VERSION, v2Report.compatibilityStatus)
+    assertTrue(v2Report.isImportAllowed)
+    assertNotNull(v2Report.diffResult)
+
+    val keyMismatchReport = contentRepo.validateJsonContent(
+      buildValidPackageJson(
+        packageKey = "fadmin.other.key",
+        versionCode = 2,
+        versionName = "2.0.0",
+      )
+    )
+    assertEquals(ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE, keyMismatchReport.compatibilityStatus)
+    assertFalse(keyMismatchReport.isImportAllowed)
 
     // 3. New packageId/packageKey that collides on existing entity IDs -> blocked cleanly
     val collisionReport = contentRepo.validateJsonContent(
@@ -992,7 +1004,7 @@ class FAdminJsonContentImportTest {
         lesson2Id = "lsn_other_2",
       )
     )
-    assertEquals(ImportCompatibilityStatus.ID_COLLISION_WITH_EXISTING_DATA, collisionReport.compatibilityStatus)
+    assertEquals(ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE, collisionReport.compatibilityStatus)
     assertTrue(collisionReport.previewSummary.conflictCount >= 1)
     assertTrue(collisionReport.errorDiagnostics.any { it.code == "ENTITY_ID_CONFLICT" })
 

@@ -348,7 +348,20 @@ fun DashboardScreen(
                     )
                   }
                 }
-                StatusPill(text = "${item.completionPercent}%")
+                Column(
+                  horizontalAlignment = Alignment.End,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  StatusPill(text = "${item.completionPercent}%")
+                  if (item.isDeprecated) {
+                    StatusPill(
+                      text = strings.archivedLessonBadge,
+                      accentColor = FAdminColors.AmberWarning,
+                      containerColor = FAdminColors.AmberContainer,
+                      modifier = Modifier.testTag("dashboard_bookmark_archived_${item.lessonId}"),
+                    )
+                  }
+                }
               }
             }
           }
@@ -629,11 +642,23 @@ fun DashboardScreen(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                  text = entryDetail,
-                  style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
-                  color = FAdminColors.InkSecondary,
-                )
+                Column(
+                  horizontalAlignment = Alignment.End,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Text(
+                    text = entryDetail,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                    color = FAdminColors.InkSecondary,
+                  )
+                  if (entry.isDeprecated) {
+                    StatusPill(
+                      text = strings.archivedLessonBadge,
+                      accentColor = FAdminColors.AmberWarning,
+                      containerColor = FAdminColors.AmberContainer,
+                    )
+                  }
+                }
               }
             }
           }

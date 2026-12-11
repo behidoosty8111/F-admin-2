@@ -5,12 +5,16 @@ import androidx.room.withTransaction
 import com.example.data.local.db.FAdminDatabase
 import com.example.data.local.db.dao.ContentManagementDao
 import com.example.data.local.db.dao.CurriculumDao
+import com.example.data.local.db.dao.LearnerProgressDao
 import com.example.data.local.db.entity.ContentImportHistoryEntity
 import com.example.data.local.db.entity.ContentPackageEntity
+import com.example.data.local.db.entity.ContentRevisionEntity
 import com.example.data.local.db.entity.ContentVersionEntity
+import com.example.domain.assessment.AssessmentJsonCodec
 import com.example.domain.contentimport.ContentPackageContract
 import com.example.domain.contentimport.ContentPackageValidator
 import com.example.domain.contentimport.ExistingDatabaseImportContext
+import com.example.domain.contentimport.ExistingPackageCurriculumSnapshot
 import com.example.domain.contentimport.ImportCompatibilityStatus
 import com.example.domain.contentimport.PackageValidationReport
 import com.example.domain.contentimport.PackageValidationVerdict
@@ -39,6 +43,12 @@ sealed interface PackageImportExecutionResult {
     val importedRecordCount: Int,
     val warningCount: Int,
     val historyEntryId: Long,
+    val isPackageUpdate: Boolean = false,
+    val updatedRecordCount: Int = 0,
+    val deprecatedRecordCount: Int = 0,
+    val unchangedRecordCount: Int = 0,
+    val previousVersionCode: Int? = null,
+    val previousVersionName: String? = null,
   ) : PackageImportExecutionResult
 
   data class Rejected(
@@ -63,6 +73,7 @@ class ContentPackageRepository(
   private val safJsonFileReader: SafJsonFileReader? = null,
   private val clockMillis: () -> Long = { System.currentTimeMillis() },
   private val validator: ContentPackageValidator = ContentPackageValidator(),
+  private val learnerProgressDao: LearnerProgressDao? = database?.learnerProgressDao(),
 ) {
   val readiness: ContentArchitectureReadiness = ContentArchitectureReadiness()
 
@@ -71,6 +82,12 @@ class ContentPackageRepository(
 
   fun observeVersions(): Flow<List<ContentVersionEntity>> =
     contentManagementDao.observeContentVersions()
+
+  fun observeRevisions(): Flow<List<ContentRevisionEntity>> =
+    contentManagementDao.observeContentRevisions()
+
+  fun observeRevisionsForPackage(packageId: String): Flow<List<ContentRevisionEntity>> =
+    contentManagementDao.observeRevisionsForPackage(packageId)
 
   fun observeImportHistory(): Flow<List<ContentImportHistoryEntity>> =
     contentManagementDao.observeImportHistory()
@@ -112,6 +129,7 @@ class ContentPackageRepository(
         }
         SafPackageValidationOutcome.ReadFailure(readResult)
       }
+
       is SafReadResult.Success -> {
         val report = validateJsonContent(
           rawJson = readResult.metadata.rawJson,
@@ -119,7 +137,7 @@ class ContentPackageRepository(
         )
         if (recordFailureInHistory && !report.isImportAllowed) {
           val historyStatus = when (report.compatibilityStatus) {
-            ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION ->
+            ImportCompatibilityStatus.EXACT_DUPLICATE ->
               ContentPackageContract.STATUS_SKIPPED_DUPLICATE
             else -> ContentPackageContract.STATUS_REJECTED_INVALID
           }
@@ -141,6 +159,14 @@ class ContentPackageRepository(
             errorDetail = report.errorDiagnostics.firstOrNull()?.messageEn
               ?: "Pre-import validation failed",
             validationSummary = buildValidationSummary(report),
+            operationType = if (report.isPackageUpdate) {
+              ContentPackageContract.OPERATION_PACKAGE_UPDATE
+            } else {
+              ContentPackageContract.OPERATION_INITIAL_INSTALL
+            },
+            previousVersionCode = report.installedVersionCode,
+            previousVersionName = report.installedVersionName,
+            conflictCount = report.previewSummary.conflictCount,
           )
         }
         SafPackageValidationOutcome.Validated(report)
@@ -168,10 +194,11 @@ class ContentPackageRepository(
     val fileMeta = report.fileMetadata
     val sourceFileName = fileMeta?.displayName ?: "${report.packageId ?: "package"}.json"
     val sourceUri = fileMeta?.uriString.orEmpty()
+    val effectiveChecksum = report.effectiveChecksumSha256.ifBlank { fileMeta?.sha256Checksum.orEmpty() }
 
     if (!report.isImportAllowed || report.validatedBundle == null) {
       val historyStatus = when (report.compatibilityStatus) {
-        ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION ->
+        ImportCompatibilityStatus.EXACT_DUPLICATE ->
           ContentPackageContract.STATUS_SKIPPED_DUPLICATE
         else -> ContentPackageContract.STATUS_REJECTED_INVALID
       }
@@ -188,11 +215,19 @@ class ContentPackageRepository(
         schemaVersion = report.schemaVersion,
         packageVersionCode = report.versionCode,
         packageVersionName = report.versionName,
-        checksumSha256 = fileMeta?.sha256Checksum.orEmpty(),
+        checksumSha256 = effectiveChecksum,
         skippedCount = report.previewSummary.totalCurriculumEntities,
         warningCount = report.warningDiagnostics.size,
         errorDetail = firstError?.messageEn ?: "Package validation rejected before database mutation.",
         validationSummary = buildValidationSummary(report),
+        operationType = if (report.isPackageUpdate) {
+          ContentPackageContract.OPERATION_PACKAGE_UPDATE
+        } else {
+          ContentPackageContract.OPERATION_INITIAL_INSTALL
+        },
+        previousVersionCode = report.installedVersionCode,
+        previousVersionName = report.installedVersionName,
+        conflictCount = report.previewSummary.conflictCount,
       )
       return PackageImportExecutionResult.Rejected(
         report = report,
@@ -216,7 +251,7 @@ class ContentPackageRepository(
         schemaVersion = report.schemaVersion,
         packageVersionCode = report.versionCode,
         packageVersionName = report.versionName,
-        checksumSha256 = fileMeta?.sha256Checksum.orEmpty(),
+        checksumSha256 = effectiveChecksum,
         skippedCount = report.previewSummary.totalCurriculumEntities,
         warningCount = report.warningDiagnostics.size,
         errorDetail = msgEn,
@@ -232,13 +267,54 @@ class ContentPackageRepository(
 
     val bundle = report.validatedBundle
     val now = clockMillis().coerceAtLeast(1L)
+    val warningsCount = report.warningDiagnostics.size
+
+    return if (report.compatibilityStatus == ImportCompatibilityStatus.COMPATIBLE_NEWER_VERSION) {
+      executePackageUpdateTransaction(
+        db = db,
+        cDao = cDao,
+        report = report,
+        sourceFileName = sourceFileName,
+        sourceUri = sourceUri,
+        now = now,
+        warningsCount = warningsCount,
+        beforeCommitTestHook = beforeCommitTestHook,
+      )
+    } else {
+      executeInitialInstallTransaction(
+        db = db,
+        cDao = cDao,
+        report = report,
+        sourceFileName = sourceFileName,
+        sourceUri = sourceUri,
+        now = now,
+        warningsCount = warningsCount,
+        beforeCommitTestHook = beforeCommitTestHook,
+      )
+    }
+  }
+
+  private suspend fun executeInitialInstallTransaction(
+    db: FAdminDatabase,
+    cDao: CurriculumDao,
+    report: PackageValidationReport,
+    sourceFileName: String,
+    sourceUri: String,
+    now: Long,
+    warningsCount: Int,
+    beforeCommitTestHook: (suspend () -> Unit)?,
+  ): PackageImportExecutionResult {
+    val bundle = requireNotNull(report.validatedBundle)
     val stampedPackage = bundle.packageEntity.copy(
       installedAt = now,
       updatedAt = now,
     )
-    val stampedVersion = bundle.versionEntity.copy(recordedAt = now)
+    val stampedVersion = bundle.versionEntity.copy(
+      recordedAt = now,
+      operationType = ContentPackageContract.OPERATION_INITIAL_INSTALL,
+      status = ContentPackageContract.VERSION_STATUS_APPLIED,
+    )
     val totalEntities = bundle.totalCurriculumRecordCount
-    val warningsCount = report.warningDiagnostics.size
 
     return try {
       val historyId = db.withTransaction {
@@ -285,6 +361,7 @@ class ContentPackageRepository(
             skippedCount = 0,
             warningCount = warningsCount,
             validationSummary = buildValidationSummary(report),
+            operationType = ContentPackageContract.OPERATION_INITIAL_INSTALL,
           )
         )
       }
@@ -294,6 +371,7 @@ class ContentPackageRepository(
         importedRecordCount = totalEntities,
         warningCount = warningsCount,
         historyEntryId = historyId,
+        isPackageUpdate = false,
       )
     } catch (e: Exception) {
       val detail = e.message?.take(300) ?: e::class.java.simpleName
@@ -312,6 +390,7 @@ class ContentPackageRepository(
           warningCount = warningsCount,
           errorDetail = "Transactional import rolled back: $detail",
           validationSummary = buildValidationSummary(report),
+          operationType = ContentPackageContract.OPERATION_INITIAL_INSTALL,
         )
       }.getOrNull()
 
@@ -324,11 +403,278 @@ class ContentPackageRepository(
     }
   }
 
+  private suspend fun executePackageUpdateTransaction(
+    db: FAdminDatabase,
+    cDao: CurriculumDao,
+    report: PackageValidationReport,
+    sourceFileName: String,
+    sourceUri: String,
+    now: Long,
+    warningsCount: Int,
+    beforeCommitTestHook: (suspend () -> Unit)?,
+  ): PackageImportExecutionResult {
+    val bundle = requireNotNull(report.validatedBundle)
+    val diff = requireNotNull(bundle.diffResult ?: report.diffResult)
+    val plan = diff.mutationPlan
+    val targetVersionCode = bundle.packageEntity.installedVersionCode
+
+    return try {
+      lateinit var persistedPackage: ContentPackageEntity
+      var prevVersionCode = 0
+      var prevVersionName = ""
+
+      val historyId = db.withTransaction {
+        // Re-verify installed package version inside transaction to guard against stale previews.
+        val existingById = contentManagementDao.getContentPackageByIdOnce(bundle.packageEntity.packageId)
+        val existingByKey = contentManagementDao.getContentPackageByKeyOnce(bundle.packageEntity.packageKey)
+        check(existingById != null && existingByKey != null && existingById.packageId == existingByKey.packageId) {
+          "Installed package '${bundle.packageEntity.packageId}' is missing or has a key mismatch."
+        }
+        check(targetVersionCode > existingById.installedVersionCode) {
+          "Downgrade or duplicate version blocked inside transaction: installed=${existingById.installedVersionCode}, target=$targetVersionCode."
+        }
+        if (report.installedVersionCode != null && existingById.installedVersionCode != report.installedVersionCode) {
+          throw IllegalStateException(
+            "Package version changed concurrently (expected v${report.installedVersionCode}, found v${existingById.installedVersionCode})."
+          )
+        }
+
+        prevVersionCode = existingById.installedVersionCode
+        prevVersionName = existingById.installedVersionName
+
+        // Protect historical assessments BEFORE mutating/deprecating any questions or options:
+        // Backfill immutable questionSnapshotsJson on any past attempt lacking a snapshot.
+        backfillMissingAttemptSnapshots(
+          cDao = cDao,
+          packageId = existingById.packageId,
+          additionalAssessmentIds = plan.affectedAssessmentIds,
+        )
+
+        // Invalidate only unsubmitted in-progress sessions whose questions/options or scoring rules changed.
+        // Completed AssessmentAttemptEntity records are NEVER deleted or modified.
+        learnerProgressDao?.let { lpDao ->
+          for (asmtId in plan.assessmentQuestionsOrOptionsChangedIds) {
+            lpDao.deleteActiveAssessmentSession(asmtId)
+          }
+        }
+
+        persistedPackage = bundle.packageEntity.copy(
+          installedAt = existingById.installedAt,
+          updatedAt = now,
+          isActive = true,
+        )
+        val stampedVersion = bundle.versionEntity.copy(
+          recordedAt = now,
+          operationType = ContentPackageContract.OPERATION_PACKAGE_UPDATE,
+          status = ContentPackageContract.VERSION_STATUS_APPLIED,
+        )
+
+        contentManagementDao.updateContentPackage(persistedPackage)
+        contentManagementDao.insertContentVersion(stampedVersion)
+
+        // 1. Non-destructive parent-before-child inserts (ABORT) and @Update updates (never triggers ON DELETE CASCADE)
+        if (plan.insertCourses.isNotEmpty()) cDao.insertCoursesStrict(plan.insertCourses)
+        if (plan.updateCourses.isNotEmpty()) cDao.updateCourses(plan.updateCourses)
+
+        if (plan.insertLevels.isNotEmpty()) cDao.insertLevelsStrict(plan.insertLevels)
+        if (plan.updateLevels.isNotEmpty()) cDao.updateLevels(plan.updateLevels)
+
+        if (plan.insertModules.isNotEmpty()) cDao.insertModulesStrict(plan.insertModules)
+        if (plan.updateModules.isNotEmpty()) cDao.updateModules(plan.updateModules)
+
+        if (plan.insertChapters.isNotEmpty()) cDao.insertChaptersStrict(plan.insertChapters)
+        if (plan.updateChapters.isNotEmpty()) cDao.updateChapters(plan.updateChapters)
+
+        if (plan.insertLessons.isNotEmpty()) cDao.insertLessonsStrict(plan.insertLessons)
+        if (plan.updateLessons.isNotEmpty()) cDao.updateLessons(plan.updateLessons)
+
+        if (plan.insertObjectives.isNotEmpty()) cDao.insertLearningObjectivesStrict(plan.insertObjectives)
+        if (plan.updateObjectives.isNotEmpty()) cDao.updateLearningObjectives(plan.updateObjectives)
+
+        if (plan.insertContents.isNotEmpty()) cDao.insertLessonContentsStrict(plan.insertContents)
+        if (plan.updateContents.isNotEmpty()) cDao.updateLessonContents(plan.updateContents)
+
+        if (plan.insertExercises.isNotEmpty()) cDao.insertPracticalExercisesStrict(plan.insertExercises)
+        if (plan.updateExercises.isNotEmpty()) cDao.updatePracticalExercises(plan.updateExercises)
+
+        if (plan.insertAssessments.isNotEmpty()) cDao.insertAssessmentsStrict(plan.insertAssessments)
+        if (plan.updateAssessments.isNotEmpty()) cDao.updateAssessments(plan.updateAssessments)
+
+        if (plan.insertQuestions.isNotEmpty()) cDao.insertQuestionsStrict(plan.insertQuestions)
+        if (plan.updateQuestions.isNotEmpty()) cDao.updateQuestions(plan.updateQuestions)
+
+        if (plan.insertOptions.isNotEmpty()) cDao.insertAnswerOptionsStrict(plan.insertOptions)
+        if (plan.updateOptions.isNotEmpty()) cDao.updateAnswerOptions(plan.updateOptions)
+
+        // 2. Non-destructive child-before-parent deprecations (records preserved in DB for learner history/notes/attempts)
+        deprecateChunked(plan.deprecateOptionIds) { cDao.deprecateAnswerOptions(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateQuestionIds) { cDao.deprecateQuestions(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateAssessmentIds) { cDao.deprecateAssessments(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateExerciseIds) { cDao.deprecatePracticalExercises(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateContentIds) { cDao.deprecateLessonContents(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateObjectiveIds) { cDao.deprecateObjectives(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateLessonIds) { cDao.deprecateLessons(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateChapterIds) { cDao.deprecateChapters(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateModuleIds) { cDao.deprecateModules(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateLevelIds) { cDao.deprecateLevels(it, targetVersionCode) }
+        deprecateChunked(plan.deprecateCourseIds) { cDao.deprecateCourses(it, targetVersionCode) }
+
+        // 3. Persist per-entity revision history
+        if (plan.revisions.isNotEmpty()) {
+          val stampedRevisions = plan.revisions.map { it.copy(recordedAt = now) }
+          contentManagementDao.insertContentRevisions(stampedRevisions)
+        }
+
+        beforeCommitTestHook?.invoke()
+
+        contentManagementDao.insertImportHistory(
+          ContentImportHistoryEntity(
+            packageId = persistedPackage.packageId,
+            sourceFileName = sourceFileName,
+            sourceUri = sourceUri,
+            status = ContentPackageContract.STATUS_SUCCEEDED,
+            schemaVersion = persistedPackage.schemaVersion,
+            packageVersionName = persistedPackage.installedVersionName,
+            errorDetail = null,
+            importedAt = now,
+            packageKey = persistedPackage.packageKey,
+            packageVersionCode = persistedPackage.installedVersionCode,
+            checksumSha256 = persistedPackage.checksumSha256,
+            importedCount = diff.newCount,
+            skippedCount = 0,
+            warningCount = warningsCount,
+            validationSummary = buildValidationSummary(report),
+            operationType = ContentPackageContract.OPERATION_PACKAGE_UPDATE,
+            previousVersionCode = prevVersionCode,
+            previousVersionName = prevVersionName,
+            updatedCount = diff.modifiedCount,
+            deprecatedCount = diff.newlyDeprecatedCount,
+            unchangedCount = diff.unchangedCount,
+            conflictCount = 0,
+          )
+        )
+      }
+
+      PackageImportExecutionResult.Succeeded(
+        packageEntity = persistedPackage,
+        importedRecordCount = diff.newCount,
+        warningCount = warningsCount,
+        historyEntryId = historyId,
+        isPackageUpdate = true,
+        updatedRecordCount = diff.modifiedCount,
+        deprecatedRecordCount = diff.newlyDeprecatedCount,
+        unchangedRecordCount = diff.unchangedCount,
+        previousVersionCode = prevVersionCode,
+        previousVersionName = prevVersionName,
+      )
+    } catch (e: Exception) {
+      val detail = e.message?.take(300) ?: e::class.java.simpleName
+      val safePkgId = runCatching {
+        contentManagementDao.getContentPackageByIdOnce(bundle.packageEntity.packageId)?.packageId
+      }.getOrNull()
+      val historyId = runCatching {
+        recordRejectedOrFailedHistory(
+          packageId = safePkgId,
+          packageKey = bundle.packageEntity.packageKey,
+          sourceFileName = sourceFileName,
+          sourceUri = sourceUri,
+          status = ContentPackageContract.STATUS_FAILED,
+          schemaVersion = bundle.packageEntity.schemaVersion,
+          packageVersionCode = targetVersionCode,
+          packageVersionName = bundle.packageEntity.installedVersionName,
+          checksumSha256 = bundle.packageEntity.checksumSha256,
+          skippedCount = report.previewSummary.totalCurriculumEntities,
+          warningCount = warningsCount,
+          errorDetail = "Transactional update rolled back: $detail",
+          validationSummary = buildValidationSummary(report),
+          operationType = ContentPackageContract.OPERATION_PACKAGE_UPDATE,
+          previousVersionCode = report.installedVersionCode,
+          previousVersionName = report.installedVersionName,
+          conflictCount = diff.conflictCount,
+        )
+      }.getOrNull()
+
+      PackageImportExecutionResult.Failed(
+        sourceFileName = sourceFileName,
+        messageEn = "Update failed and rolled back cleanly with zero partial writes: $detail",
+        messageFa = "به‌روزرسانی بسته با خطا متوقف شد و تمام تغییرات به صورت کامل به نسخه قبل بازگردانده شدند.",
+        historyEntryId = historyId,
+      )
+    }
+  }
+
+  private suspend fun backfillMissingAttemptSnapshots(
+    cDao: CurriculumDao,
+    packageId: String,
+    additionalAssessmentIds: Set<String>,
+  ) {
+    val lpDao = learnerProgressDao ?: return
+    val existingPackageAssessments = cDao.getAssessmentsForPackageOnce(packageId).map { it.assessmentId }
+    val allIds = (existingPackageAssessments + additionalAssessmentIds).distinct()
+    if (allIds.isEmpty()) return
+
+    val attemptsToCheck = mutableListOf<com.example.data.local.db.entity.AssessmentAttemptEntity>()
+    allIds.chunked(500).forEach { chunk ->
+      attemptsToCheck += lpDao.getAttemptsForAssessmentsOnce(chunk)
+    }
+
+    val blankSnapshotAttempts = attemptsToCheck.filter { it.questionSnapshotsJson.isBlank() }
+    if (blankSnapshotAttempts.isEmpty()) return
+
+    val questionsCache = mutableMapOf<String, List<com.example.data.local.db.entity.QuestionEntity>>()
+    val optionsCache = mutableMapOf<String, List<com.example.data.local.db.entity.AnswerOptionEntity>>()
+
+    for (attempt in blankSnapshotAttempts) {
+      val qList = questionsCache.getOrPut(attempt.assessmentId) {
+        cDao.getAllQuestionsIncludingInactiveOnce(attempt.assessmentId)
+      }
+      val oList = optionsCache.getOrPut(attempt.assessmentId) {
+        cDao.getAllOptionsIncludingInactiveOnce(attempt.assessmentId)
+      }
+      if (qList.isEmpty()) continue
+      val snapshots = AssessmentJsonCodec.buildQuestionSnapshotsFromEntities(
+        assessmentId = attempt.assessmentId,
+        questions = qList,
+        options = oList,
+        questionOrder = AssessmentJsonCodec.decodeQuestionOrder(attempt.questionOrderJson),
+      )
+      val encoded = AssessmentJsonCodec.encodeQuestionSnapshots(snapshots)
+      if (encoded.isNotBlank()) {
+        lpDao.updateAttemptQuestionSnapshot(attempt.attemptId, encoded)
+      }
+    }
+  }
+
+  private suspend fun deprecateChunked(
+    ids: List<String>,
+    action: suspend (List<String>) -> Unit,
+  ) {
+    if (ids.isEmpty()) return
+    ids.chunked(500).forEach { chunk -> action(chunk) }
+  }
+
   private suspend fun loadExistingDatabaseContext(): ExistingDatabaseImportContext {
     val packages = contentManagementDao.getAllContentPackagesOnce()
     val cDao = curriculumDao ?: return ExistingDatabaseImportContext(installedPackages = packages)
+    val snapshotsById = packages.associate { pkg ->
+      pkg.packageId to ExistingPackageCurriculumSnapshot(
+        packageEntity = pkg,
+        courses = cDao.getCoursesForPackageOnce(pkg.packageId),
+        levels = cDao.getLevelsForPackageOnce(pkg.packageId),
+        modules = cDao.getModulesForPackageOnce(pkg.packageId),
+        chapters = cDao.getChaptersForPackageOnce(pkg.packageId),
+        lessons = cDao.getLessonsForPackageOnce(pkg.packageId),
+        objectives = cDao.getObjectivesForPackageOnce(pkg.packageId),
+        contents = cDao.getLessonContentsForPackageOnce(pkg.packageId),
+        exercises = cDao.getPracticalExercisesForPackageOnce(pkg.packageId),
+        assessments = cDao.getAssessmentsForPackageOnce(pkg.packageId),
+        questions = cDao.getQuestionsForPackageOnce(pkg.packageId),
+        options = cDao.getOptionsForPackageOnce(pkg.packageId),
+      )
+    }
     return ExistingDatabaseImportContext(
       installedPackages = packages,
+      packageSnapshotsById = snapshotsById,
       existingCourseIds = cDao.getAllCourseIdsOnce().toSet(),
       existingLevelIds = cDao.getAllLevelIdsOnce().toSet(),
       existingModuleIds = cDao.getAllModuleIdsOnce().toSet(),
@@ -357,6 +703,10 @@ class ContentPackageRepository(
     warningCount: Int,
     errorDetail: String,
     validationSummary: String,
+    operationType: String = ContentPackageContract.OPERATION_INITIAL_INSTALL,
+    previousVersionCode: Int? = null,
+    previousVersionName: String? = null,
+    conflictCount: Int = 0,
   ): Long {
     return contentManagementDao.insertImportHistory(
       ContentImportHistoryEntity(
@@ -375,6 +725,10 @@ class ContentPackageRepository(
         skippedCount = skippedCount,
         warningCount = warningCount,
         validationSummary = validationSummary,
+        operationType = operationType,
+        previousVersionCode = previousVersionCode,
+        previousVersionName = previousVersionName,
+        conflictCount = conflictCount,
       )
     )
   }
@@ -386,9 +740,16 @@ class ContentPackageRepository(
       PackageValidationVerdict.VALID_WITH_WARNINGS -> "VALID_WITH_WARNINGS"
       PackageValidationVerdict.INVALID -> "INVALID"
     }
-    return "$verdictLabel · courses=${summary.coursesCount}, levels=${summary.levelsCount}, " +
-      "chapters=${summary.chaptersCount}, lessons=${summary.lessonsCount}, " +
-      "assessments=${summary.assessmentsCount}, warnings=${report.warningDiagnostics.size}, " +
-      "errors=${report.errorDiagnostics.size}"
+    return if (report.isPackageUpdate) {
+      "$verdictLabel (${report.compatibilityStatus.name}) · new=${summary.newRecordsCount}, " +
+        "modified=${summary.modifiedRecordsCount}, unchanged=${summary.unchangedRecordsCount}, " +
+        "deprecated=${summary.deprecatedRecordsCount}, conflicts=${summary.conflictCount}, " +
+        "warnings=${report.warningDiagnostics.size}"
+    } else {
+      "$verdictLabel · courses=${summary.coursesCount}, levels=${summary.levelsCount}, " +
+        "chapters=${summary.chaptersCount}, lessons=${summary.lessonsCount}, " +
+        "assessments=${summary.assessmentsCount}, warnings=${report.warningDiagnostics.size}, " +
+        "errors=${report.errorDiagnostics.size}"
+    }
   }
 }

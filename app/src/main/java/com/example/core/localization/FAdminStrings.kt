@@ -358,8 +358,20 @@ interface FAdminStrings {
   val contentPackageSchemaLabel: (schemaVersion: Int) -> String
   val contentPackageChecksumLabel: (shortHash: String) -> String
   val contentImportStatusLabel: (status: String) -> String
+  val contentImportOperationLabel: (operationType: String) -> String
   val contentHistoryImportedCountLabel: (count: Int) -> String
+  val contentHistoryUpdatedCountLabel: (count: Int) -> String
+  val contentHistoryDeprecatedCountLabel: (count: Int) -> String
+  val contentHistoryUnchangedCountLabel: (count: Int) -> String
+  val contentHistoryConflictCountLabel: (count: Int) -> String
   val contentHistorySkippedCountLabel: (count: Int) -> String
+  val contentHistoryVersionTransitionLabel: (prevVersion: String, nextVersion: String) -> String
+  val contentVersionHistoryTitle: String
+  val contentVersionHistoryEmpty: String
+  val contentRevisionsTitle: String
+  val contentRevisionsEmpty: String
+  val contentChangelogPrefix: (changelog: String) -> String
+  val contentRevisionVersionLabel: (prevVersion: Int?, version: Int) -> String
   val jsonImportTitle: String
   val jsonImportSubtitle: String
   val jsonImportPhase3Title: String
@@ -376,6 +388,8 @@ interface FAdminStrings {
   val jsonImportValidatingBody: String
   val jsonImportImportingTitle: String
   val jsonImportImportingBody: String
+  val jsonImportUpdatingTitle: String
+  val jsonImportUpdatingBody: String
   val jsonImportFileInfoTitle: String
   val jsonImportFileNameLabel: String
   val jsonImportFileSizeLabel: String
@@ -386,10 +400,26 @@ interface FAdminStrings {
   val jsonImportVerdictWarningsTitle: String
   val jsonImportVerdictInvalidTitle: String
   val jsonImportCompatibilityNewBadge: String
-  val jsonImportCompatibilityDuplicateBadge: String
-  val jsonImportCompatibilityUpdateUnsupportedBadge: String
-  val jsonImportCompatibilityConflictBadge: String
+  val jsonImportCompatibilityExactDuplicateBadge: String
+  val jsonImportCompatibilityOlderRejectedBadge: String
+  val jsonImportCompatibilityChecksumConflictBadge: String
+  val jsonImportCompatibilityNewerUpdateBadge: String
+  val jsonImportCompatibilityIncompatibleBadge: String
+  val jsonImportCompatibilityBlockingConflictsBadge: String
   val jsonImportPreviewTitle: String
+  val jsonImportUpdatePreviewTitle: String
+  val jsonImportVersionTransitionLabel: (installedName: String, installedCode: Int, targetName: String, targetCode: Int) -> String
+  val jsonImportChangelogTitle: String
+  val jsonImportDiffCardTitle: String
+  val jsonImportDiffNewLabel: (count: Int) -> String
+  val jsonImportDiffModifiedLabel: (count: Int) -> String
+  val jsonImportDiffUnchangedLabel: (count: Int) -> String
+  val jsonImportDiffRemovedLabel: (count: Int) -> String
+  val jsonImportDiffDeprecatedLabel: (count: Int) -> String
+  val jsonImportDiffConflictsLabel: (count: Int) -> String
+  val jsonImportDiffMoreItemsLabel: (count: Int) -> String
+  val jsonImportDiffChangeLabel: (changeKey: String) -> String
+  val jsonImportDiffEntityLabel: (entityStorageKey: String) -> String
   val jsonImportPackageMetaLabel: (versionName: String, versionCode: Int, schemaVersion: Int) -> String
   val jsonImportNewRecordsLabel: (count: Int) -> String
   val jsonImportExistingMatchingLabel: (count: Int) -> String
@@ -410,15 +440,44 @@ interface FAdminStrings {
   val jsonImportErrorsTitle: (count: Int) -> String
   val jsonImportWarningsTitle: (count: Int) -> String
   val jsonImportConfirmAction: String
+  val jsonImportUpdateConfirmAction: String
   val jsonImportConfirmDisabledHint: String
   val jsonImportConfirmDialogTitle: String
+  val jsonImportConfirmUpdateDialogTitle: String
   val jsonImportConfirmDialogBody: (title: String, versionName: String, totalRecords: Int) -> String
+  val jsonImportConfirmUpdateDialogBody: (title: String, oldVersion: String, newVersion: String, newCount: Int, modifiedCount: Int, deprecatedCount: Int, unchangedCount: Int) -> String
   val jsonImportConfirmProceedAction: String
+  val jsonImportConfirmUpdateProceedAction: String
   val jsonImportSuccessTitle: String
+  val jsonImportUpdateSuccessTitle: String
   val jsonImportSuccessBody: (title: String, importedRecords: Int) -> String
+  val jsonImportUpdateSuccessBody: (title: String, newVersion: String, newCount: Int, updatedCount: Int, deprecatedCount: Int, unchangedCount: Int) -> String
   val jsonImportInspectCoursesAction: String
   val jsonImportInspectPathAction: String
   val jsonImportFailureTitle: String
+  val archivedLessonBadge: String
+  val archivedLessonReaderTitle: String
+  val archivedLessonReaderBody: String
+  val archivedLessonCompletionNote: String
+  val safReadErrorCodeLabel: (codeName: String) -> String
+  val contentRevisionSummaryLabel: (
+    changeKey: String,
+    entityTypeKey: String,
+    entityId: String,
+    prevVersion: Int?,
+    nextVersion: Int,
+    rawSummary: String,
+  ) -> String
+  val contentHistorySummaryLabel: (
+    status: String,
+    isUpdate: Boolean,
+    importedCount: Int,
+    updatedCount: Int,
+    deprecatedCount: Int,
+    unchangedCount: Int,
+    conflictCount: Int,
+    rawSummary: String,
+  ) -> String
 
   // About F ADMIN
   val aboutTitle: String
@@ -766,44 +825,108 @@ object EnglishFAdminStrings : FAdminStrings {
       else -> status
     }
   }
-  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count imported" }
+  override val contentImportOperationLabel: (String) -> String = { op ->
+    when (op.trim().lowercase()) {
+      "package_update" -> "Package Update"
+      else -> "Initial Install"
+    }
+  }
+  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count new" }
+  override val contentHistoryUpdatedCountLabel: (Int) -> String = { count -> "$count updated" }
+  override val contentHistoryDeprecatedCountLabel: (Int) -> String = { count -> "$count deprecated" }
+  override val contentHistoryUnchangedCountLabel: (Int) -> String = { count -> "$count unchanged" }
+  override val contentHistoryConflictCountLabel: (Int) -> String = { count -> "$count conflicts" }
   override val contentHistorySkippedCountLabel: (Int) -> String = { count -> "$count skipped" }
+  override val contentHistoryVersionTransitionLabel: (String, String) -> String = { prev, next -> "$prev → $next" }
+  override val contentVersionHistoryTitle = "Package Version History"
+  override val contentVersionHistoryEmpty = "No package version entries recorded yet."
+  override val contentRevisionsTitle = "Content Revision Log"
+  override val contentRevisionsEmpty = "No entity revisions recorded yet."
+  override val contentChangelogPrefix: (String) -> String = { log -> "Changelog: $log" }
+  override val contentRevisionVersionLabel: (Int?, Int) -> String = { prev, version ->
+    if (prev != null) "v$prev → v$version" else "v$version"
+  }
   override val jsonImportTitle = "Import JSON Package"
-  override val jsonImportSubtitle = "Offline SAF file picker, strict pre-import validation, and atomic Room installation"
+  override val jsonImportSubtitle = "Offline SAF file picker, diff preview, and atomic Room updates"
   override val jsonImportPhase3Title = "Offline JSON Curriculum Package Engine"
-  override val jsonImportPhase3Body = "Select a .json curriculum package from your device. F ADMIN validates structure, blocks, and assessments before writing any records."
+  override val jsonImportPhase3Body = "Select a .json curriculum package from your device. F ADMIN validates structure, blocks, assessments, and version compatibility before writing any records."
   override val jsonImportSafNoticeTitle = "Privacy-First Storage Access Framework"
   override val jsonImportSafNoticeBody = "Files are read strictly through Android's system document picker (SAF) up to 20 MiB with UTF-8 and SHA-256 verification. Zero network or broad storage permissions are used."
   override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "Schema v$majorVersion" }
   override val jsonImportSafReadyBadge = "SAF Ready"
-  override val jsonImportChecklistTitle = "Validation & Safety Guarantees"
+  override val jsonImportChecklistTitle = "Validation & Update Guarantees"
   override val jsonImportChecklistItems = listOf(
     "Strict UTF-8 decoding and 20 MiB bounded offline file reading",
     "Complete hierarchy, block-type, and 20Q/30Q assessment validation before DB writes",
+    "Deterministic diff preview (New, Modified, Unchanged, Removed, Deprecated, Conflicts) before applying updates",
     "Atomic Room transactions that roll back completely on any failure",
-    "Existing learner progress, attempts, notes, bookmarks, and reminders remain untouched",
-    "Full ContentImportHistory audit logging for every import attempt",
+    "Existing learner progress, attempts, snapshots, notes, bookmarks, and reminders remain preserved",
   )
   override val jsonImportSelectFileAction = "Select JSON File (SAF)"
   override val jsonImportChooseAnotherAction = "Choose Another File"
   override val jsonImportValidatingTitle = "Validating JSON Package..."
-  override val jsonImportValidatingBody = "Checking UTF-8 encoding, schema contract, hierarchy integrity, content blocks, and assessments."
+  override val jsonImportValidatingBody = "Checking UTF-8 encoding, version compatibility, diff entries, content blocks, and assessments."
   override val jsonImportImportingTitle = "Installing Curriculum Package..."
   override val jsonImportImportingBody = "Writing validated package records inside an atomic local Room transaction."
+  override val jsonImportUpdatingTitle = "Applying Curriculum Package Update..."
+  override val jsonImportUpdatingBody = "Applying version diff atomically while preserving learner progress and historical assessment snapshots."
   override val jsonImportFileInfoTitle = "Selected File Metadata"
   override val jsonImportFileNameLabel = "File Name"
   override val jsonImportFileSizeLabel = "File Size"
   override val jsonImportFileMimeLabel = "MIME Type"
   override val jsonImportFileChecksumLabel = "SHA-256"
   override val jsonImportReadErrorTitle = "Unable to Read Selected File"
-  override val jsonImportVerdictValidTitle = "Validation Passed — Ready to Import"
-  override val jsonImportVerdictWarningsTitle = "Valid With Warnings — Ready to Import"
-  override val jsonImportVerdictInvalidTitle = "Validation Failed — Import Blocked"
+  override val jsonImportVerdictValidTitle = "Validation Passed — Ready to Proceed"
+  override val jsonImportVerdictWarningsTitle = "Valid With Warnings — Ready to Proceed"
+  override val jsonImportVerdictInvalidTitle = "Validation Failed — Action Blocked"
   override val jsonImportCompatibilityNewBadge = "New Package"
-  override val jsonImportCompatibilityDuplicateBadge = "Already Installed"
-  override val jsonImportCompatibilityUpdateUnsupportedBadge = "Version Conflict"
-  override val jsonImportCompatibilityConflictBadge = "ID Collision"
+  override val jsonImportCompatibilityExactDuplicateBadge = "Exact Duplicate"
+  override val jsonImportCompatibilityOlderRejectedBadge = "Older Version Rejected"
+  override val jsonImportCompatibilityChecksumConflictBadge = "Same-Version Checksum Conflict"
+  override val jsonImportCompatibilityNewerUpdateBadge = "Compatible Newer Version"
+  override val jsonImportCompatibilityIncompatibleBadge = "Incompatible Package"
+  override val jsonImportCompatibilityBlockingConflictsBadge = "Update With Blocking Conflicts"
   override val jsonImportPreviewTitle = "Package Import Preview"
+  override val jsonImportUpdatePreviewTitle = "Package Update Preview"
+  override val jsonImportVersionTransitionLabel: (String, Int, String, Int) -> String = { installedName, installedCode, targetName, targetCode ->
+    "Installed: $installedName (v$installedCode) → Incoming: $targetName (v$targetCode)"
+  }
+  override val jsonImportChangelogTitle = "Release Changelog"
+  override val jsonImportDiffCardTitle = "Deterministic Update Diff"
+  override val jsonImportDiffNewLabel: (Int) -> String = { count -> "$count New" }
+  override val jsonImportDiffModifiedLabel: (Int) -> String = { count -> "$count Modified" }
+  override val jsonImportDiffUnchangedLabel: (Int) -> String = { count -> "$count Unchanged" }
+  override val jsonImportDiffRemovedLabel: (Int) -> String = { count -> "$count Removed" }
+  override val jsonImportDiffDeprecatedLabel: (Int) -> String = { count -> "$count Deprecated" }
+  override val jsonImportDiffConflictsLabel: (Int) -> String = { count -> "$count Conflicts" }
+  override val jsonImportDiffMoreItemsLabel: (Int) -> String = { count -> "+$count more changes in this update" }
+  override val jsonImportDiffChangeLabel: (String) -> String = { changeKey ->
+    when (changeKey.uppercase()) {
+      "NEW" -> "NEW"
+      "MODIFIED" -> "MODIFIED"
+      "REMOVED" -> "REMOVED"
+      "DEPRECATED" -> "DEPRECATED"
+      "CONFLICT" -> "CONFLICT"
+      "UNCHANGED" -> "UNCHANGED"
+      else -> changeKey
+    }
+  }
+  override val jsonImportDiffEntityLabel: (String) -> String = { key ->
+    when (key.lowercase()) {
+      "course" -> "Course"
+      "level" -> "Level"
+      "module" -> "Module"
+      "chapter" -> "Chapter"
+      "lesson" -> "Lesson"
+      "learning_objective" -> "Objective"
+      "lesson_content" -> "Block"
+      "practical_exercise" -> "Exercise"
+      "assessment" -> "Assessment"
+      "question" -> "Question"
+      "answer_option" -> "Option"
+      else -> key
+    }
+  }
   override val jsonImportPackageMetaLabel: (String, Int, Int) -> String = { versionName, versionCode, schemaVersion ->
     "Version $versionName (code $versionCode) · Schema v$schemaVersion"
   }
@@ -830,19 +953,52 @@ object EnglishFAdminStrings : FAdminStrings {
   override val jsonImportErrorsTitle: (Int) -> String = { count -> "Blocking Validation Errors ($count)" }
   override val jsonImportWarningsTitle: (Int) -> String = { count -> "Non-Blocking Warnings ($count)" }
   override val jsonImportConfirmAction = "Confirm & Import Package"
-  override val jsonImportConfirmDisabledHint = "Resolve blocking validation errors or duplicate/conflict issues before importing."
+  override val jsonImportUpdateConfirmAction = "Confirm & Update Package"
+  override val jsonImportConfirmDisabledHint = "Resolve blocking validation errors, version conflicts, or checksum conflicts before continuing."
   override val jsonImportConfirmDialogTitle = "Confirm Offline Package Import"
+  override val jsonImportConfirmUpdateDialogTitle = "Confirm Atomic Package Update"
   override val jsonImportConfirmDialogBody: (String, String, Int) -> String = { title, versionName, totalRecords ->
     "Install \"$title\" ($versionName) with $totalRecords curriculum records into the local database? Your existing progress, attempts, notes, bookmarks, and reminders will not be modified."
   }
+  override val jsonImportConfirmUpdateDialogBody: (String, String, String, Int, Int, Int, Int) -> String = { title, oldVersion, newVersion, newCount, modifiedCount, deprecatedCount, unchangedCount ->
+    "Update \"$title\" from $oldVersion to $newVersion?\n\nDiff summary: $newCount new, $modifiedCount modified, $deprecatedCount deprecated/removed, $unchangedCount unchanged.\n\nAll learner progress, bookmarks, notes, reminders, and historical assessment attempts/scores remain safely preserved."
+  }
   override val jsonImportConfirmProceedAction = "Install Package"
+  override val jsonImportConfirmUpdateProceedAction = "Apply Update"
   override val jsonImportSuccessTitle = "Package Imported Successfully"
+  override val jsonImportUpdateSuccessTitle = "Package Updated Successfully"
   override val jsonImportSuccessBody: (String, Int) -> String = { title, importedRecords ->
     "\"$title\" was verified and installed atomically ($importedRecords curriculum records added). Local learner records remained untouched."
   }
+  override val jsonImportUpdateSuccessBody: (String, String, Int, Int, Int, Int) -> String = { title, newVersion, newCount, updatedCount, deprecatedCount, unchangedCount ->
+    "\"$title\" updated atomically to $newVersion ($newCount new, $updatedCount modified, $deprecatedCount deprecated, $unchangedCount unchanged). Learner progress and past assessment attempts remained intact."
+  }
   override val jsonImportInspectCoursesAction = "Inspect Courses"
   override val jsonImportInspectPathAction = "Open Learning Path"
-  override val jsonImportFailureTitle = "Import Not Completed"
+  override val jsonImportFailureTitle = "Operation Not Completed"
+  override val archivedLessonBadge = "Archived"
+  override val archivedLessonReaderTitle = "Archived Lesson (Read-Only)"
+  override val archivedLessonReaderBody = "This lesson was removed or archived in a curriculum update. Your completed progress, bookmarks, and personal study notes remain preserved."
+  override val archivedLessonCompletionNote = "Completion actions are disabled because this lesson is archived."
+  override val safReadErrorCodeLabel: (String) -> String = { codeName ->
+    when (codeName.uppercase()) {
+      "REMOTE_OR_UNSUPPORTED_URI" -> "Unsupported or remote URI"
+      "PERMISSION_DENIED" -> "File access permission denied"
+      "UNSUPPORTED_FILE_TYPE" -> "Unsupported file format"
+      "FILE_NOT_FOUND" -> "File not found"
+      "EMPTY_FILE" -> "Empty file"
+      "FILE_TOO_LARGE" -> "File exceeds 20 MB limit"
+      "INVALID_UTF8" -> "Invalid UTF-8 encoding"
+      "IO_ERROR" -> "Local file read error"
+      else -> codeName
+    }
+  }
+  override val contentRevisionSummaryLabel: (String, String, String, Int?, Int, String) -> String = { _, _, _, _, _, rawSummary ->
+    rawSummary
+  }
+  override val contentHistorySummaryLabel: (String, Boolean, Int, Int, Int, Int, Int, String) -> String = { _, _, _, _, _, _, _, rawSummary ->
+    rawSummary
+  }
   override val aboutTitle = "About F ADMIN"
   override val aboutSubtitle = "Offline-first Instagram account administration academy"
   override val aboutMissionTitle = "Universal Account Mastery"
@@ -1188,44 +1344,108 @@ object PersianFAdminStrings : FAdminStrings {
       else -> status
     }
   }
-  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count مورد وارد شد" }
+  override val contentImportOperationLabel: (String) -> String = { op ->
+    when (op.trim().lowercase()) {
+      "package_update" -> "به‌روزرسانی بسته"
+      else -> "نصب اولیه"
+    }
+  }
+  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count مورد جدید" }
+  override val contentHistoryUpdatedCountLabel: (Int) -> String = { count -> "$count مورد ویرایش" }
+  override val contentHistoryDeprecatedCountLabel: (Int) -> String = { count -> "$count منقضی‌شده" }
+  override val contentHistoryUnchangedCountLabel: (Int) -> String = { count -> "$count بدون تغییر" }
+  override val contentHistoryConflictCountLabel: (Int) -> String = { count -> "$count تداخل" }
   override val contentHistorySkippedCountLabel: (Int) -> String = { count -> "$count مورد نادیده گرفته شد" }
-  override val jsonImportTitle = "ورود بسته آموزشی JSON"
-  override val jsonImportSubtitle = "انتخاب امن فایل با SAF، اعتبارسنجی دقیق پیش از ورود و نصب تراکنشی در پایگاه‌داده"
-  override val jsonImportPhase3Title = "موتور آفلاین ورود بسته آموزشی JSON"
-  override val jsonImportPhase3Body = "یک فایل بسته آموزشی .json را از دستگاه خود انتخاب کنید. F ADMIN پیش از ذخیره، تمام ساختار، بلوک‌ها و آزمون‌ها را بررسی می‌کند."
+  override val contentHistoryVersionTransitionLabel: (String, String) -> String = { prev, next -> "$prev ← $next" }
+  override val contentVersionHistoryTitle = "تاریخچه نسخه‌های بسته‌ها"
+  override val contentVersionHistoryEmpty = "هنوز هیچ سابقه نسخه‌ای ثبت نشده است."
+  override val contentRevisionsTitle = "گزارش تغییرات و بازبینی محتوا"
+  override val contentRevisionsEmpty = "هنوز هیچ بازبینی محتوایی ثبت نشده است."
+  override val contentChangelogPrefix: (String) -> String = { log -> "تغییرات نسخه: $log" }
+  override val contentRevisionVersionLabel: (Int?, Int) -> String = { prev, version ->
+    if (prev != null) "نسخه $prev ← نسخه $version" else "نسخه $version"
+  }
+  override val jsonImportTitle = "ورود و به‌روزرسانی بسته JSON"
+  override val jsonImportSubtitle = "انتخاب فایل با SAF، پیش‌نمایش تغییرات و به‌روزرسانی تراکنشی در Room"
+  override val jsonImportPhase3Title = "موتور آفلاین ورود و به‌روزرسانی بسته JSON"
+  override val jsonImportPhase3Body = "یک فایل بسته آموزشی .json را از دستگاه خود انتخاب کنید. F ADMIN پیش از ذخیره، ساختار، بلوک‌ها، آزمون‌ها و سازگاری نسخه را بررسی می‌کند."
   override val jsonImportSafNoticeTitle = "معماری امن بدون مجوز دسترسی کل حافظه"
   override val jsonImportSafNoticeBody = "فایل‌ها تنها با انتخاب مستقیم شما از طریق انتخابگر رسمی سیستم (SAF) تا سقف ۲۰ مگابایت با بررسی UTF-8 و SHA-256 خوانده می‌شوند."
   override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "ساختار نسخه $majorVersion" }
   override val jsonImportSafReadyBadge = "آماده برای SAF"
-  override val jsonImportChecklistTitle = "تضمین‌های اعتبارسنجی و ایمنی"
+  override val jsonImportChecklistTitle = "تضمین‌های اعتبارسنجی و به‌روزرسانی"
   override val jsonImportChecklistItems = listOf(
     "رمزگشایی دقیق UTF-8 و سقف ایمن ۲۰ مگابایت بدون نیاز به اینترنت",
     "اعتبارسنجی کامل سلسله‌مراتب، بلوک‌های محتوا و آزمون‌های ۲۰ و ۳۰ سوالی پیش از ثبت",
+    "محاسبه و پیش‌نمایش دقیق تغییرات (جدید، ویرایش‌شده، بدون تغییر، حذف‌شده، منقضی‌شده، تداخل)",
     "تراکنش اتمی Room با بازگشت کامل تغییرات در صورت بروز خطا",
-    "حفظ کامل پیشرفت یادگیری، آزمون‌ها، یادداشت‌ها، نشانک‌ها و یادآورهای کاربر",
-    "ثبت کامل سوابق موفقیت و خطا در تاریخچه ورود بسته‌ها",
+    "حفظ کامل پیشرفت یادگیری، سوابق آزمون‌ها، یادداشت‌ها، نشانک‌ها و یادآورهای کاربر",
   )
   override val jsonImportSelectFileAction = "انتخاب فایل JSON (SAF)"
   override val jsonImportChooseAnotherAction = "انتخاب فایل دیگر"
   override val jsonImportValidatingTitle = "در حال اعتبارسنجی بسته JSON..."
-  override val jsonImportValidatingBody = "بررسی رمزگذاری UTF-8، نسخه ساختار، صحت سلسله‌مراتب، بلوک‌های درس و استاندارد آزمون‌ها."
+  override val jsonImportValidatingBody = "بررسی رمزگذاری UTF-8، سازگاری نسخه، محاسبه تغییرات، بلوک‌های درس و استاندارد آزمون‌ها."
   override val jsonImportImportingTitle = "در حال نصب بسته آموزشی..."
   override val jsonImportImportingBody = "ذخیره‌سازی تراکنشی و ایمن اطلاعات تاییدشده در پایگاه‌داده محلی Room."
+  override val jsonImportUpdatingTitle = "در حال اعمال به‌روزرسانی بسته..."
+  override val jsonImportUpdatingBody = "اعمال تراکنشی تغییرات نسخه همراه با حفظ کامل پیشرفت و سوابق تاریخی آزمون‌های کاربر."
   override val jsonImportFileInfoTitle = "مشخصات فایل انتخاب‌شده"
   override val jsonImportFileNameLabel = "نام فایل"
   override val jsonImportFileSizeLabel = "حجم فایل"
   override val jsonImportFileMimeLabel = "نوع MIME"
   override val jsonImportFileChecksumLabel = "امضای SHA-256"
   override val jsonImportReadErrorTitle = "خطا در خواندن فایل انتخاب‌شده"
-  override val jsonImportVerdictValidTitle = "اعتبارسنجی موفق — آماده برای ورود"
-  override val jsonImportVerdictWarningsTitle = "معتبر همراه با هشدار — آماده برای ورود"
-  override val jsonImportVerdictInvalidTitle = "اعتبارسنجی ناموفق — ورود مسدود شد"
+  override val jsonImportVerdictValidTitle = "اعتبارسنجی موفق — آماده برای ادامه"
+  override val jsonImportVerdictWarningsTitle = "معتبر همراه با هشدار — آماده برای ادامه"
+  override val jsonImportVerdictInvalidTitle = "اعتبارسنجی ناموفق — عملیات مسدود شد"
   override val jsonImportCompatibilityNewBadge = "بسته جدید"
-  override val jsonImportCompatibilityDuplicateBadge = "قبلاً نصب شده"
-  override val jsonImportCompatibilityUpdateUnsupportedBadge = "تعارض نسخه"
-  override val jsonImportCompatibilityConflictBadge = "تداخل شناسه"
+  override val jsonImportCompatibilityExactDuplicateBadge = "تکراری دقیق"
+  override val jsonImportCompatibilityOlderRejectedBadge = "نسخه قدیمی‌تر رد شد"
+  override val jsonImportCompatibilityChecksumConflictBadge = "تعارض امضای نسخه هم‌شماره"
+  override val jsonImportCompatibilityNewerUpdateBadge = "نسخه جدیدتر سازگار"
+  override val jsonImportCompatibilityIncompatibleBadge = "بسته ناسازگار"
+  override val jsonImportCompatibilityBlockingConflictsBadge = "به‌روزرسانی دارای تداخل مسدودکننده"
   override val jsonImportPreviewTitle = "پیش‌نمایش بسته پیش از ورود"
+  override val jsonImportUpdatePreviewTitle = "پیش‌نمایش به‌روزرسانی بسته"
+  override val jsonImportVersionTransitionLabel: (String, Int, String, Int) -> String = { installedName, installedCode, targetName, targetCode ->
+    "نصب‌شده: $installedName (نسخه $installedCode) ← ورودی: $targetName (نسخه $targetCode)"
+  }
+  override val jsonImportChangelogTitle = "فهرست تغییرات نسخه"
+  override val jsonImportDiffCardTitle = "تغییرات دقیق بسته (Diff)"
+  override val jsonImportDiffNewLabel: (Int) -> String = { count -> "$count جدید" }
+  override val jsonImportDiffModifiedLabel: (Int) -> String = { count -> "$count ویرایش‌شده" }
+  override val jsonImportDiffUnchangedLabel: (Int) -> String = { count -> "$count بدون تغییر" }
+  override val jsonImportDiffRemovedLabel: (Int) -> String = { count -> "$count حذف‌شده" }
+  override val jsonImportDiffDeprecatedLabel: (Int) -> String = { count -> "$count منقضی‌شده" }
+  override val jsonImportDiffConflictsLabel: (Int) -> String = { count -> "$count تداخل" }
+  override val jsonImportDiffMoreItemsLabel: (Int) -> String = { count -> "+$count تغییر دیگر در این به‌روزرسانی" }
+  override val jsonImportDiffChangeLabel: (String) -> String = { changeKey ->
+    when (changeKey.uppercase()) {
+      "NEW" -> "جدید"
+      "MODIFIED" -> "ویرایش‌شده"
+      "REMOVED" -> "حذف‌شده"
+      "DEPRECATED" -> "منقضی‌شده"
+      "CONFLICT" -> "تداخل"
+      "UNCHANGED" -> "بدون تغییر"
+      else -> changeKey
+    }
+  }
+  override val jsonImportDiffEntityLabel: (String) -> String = { key ->
+    when (key.lowercase()) {
+      "course" -> "دوره"
+      "level" -> "سطح"
+      "module" -> "ماژول"
+      "chapter" -> "فصل"
+      "lesson" -> "درس"
+      "learning_objective" -> "هدف آموزشی"
+      "lesson_content" -> "بلوک محتوا"
+      "practical_exercise" -> "تمرین عملی"
+      "assessment" -> "آزمون"
+      "question" -> "سوال"
+      "answer_option" -> "گزینه"
+      else -> key
+    }
+  }
   override val jsonImportPackageMetaLabel: (String, Int, Int) -> String = { versionName, versionCode, schemaVersion ->
     "نسخه $versionName (کد $versionCode) · ساختار نسخه $schemaVersion"
   }
@@ -1252,19 +1472,64 @@ object PersianFAdminStrings : FAdminStrings {
   override val jsonImportErrorsTitle: (Int) -> String = { count -> "خطاهای مسدودکننده ($count)" }
   override val jsonImportWarningsTitle: (Int) -> String = { count -> "هشدارهای غیرمسدودکننده ($count)" }
   override val jsonImportConfirmAction = "تایید و نصب بسته"
-  override val jsonImportConfirmDisabledHint = "برای فعال شدن نصب، خطاهای اعتبارسنجی یا تداخل نسخه/شناسه را برطرف کنید."
+  override val jsonImportUpdateConfirmAction = "تایید و به‌روزرسانی بسته"
+  override val jsonImportConfirmDisabledHint = "برای فعال شدن عملیات، خطاهای اعتبارسنجی، تعارض نسخه یا تداخل شناسه را برطرف کنید."
   override val jsonImportConfirmDialogTitle = "تایید نهایی ورود بسته آموزشی"
+  override val jsonImportConfirmUpdateDialogTitle = "تایید نهایی به‌روزرسانی اتمی بسته"
   override val jsonImportConfirmDialogBody: (String, String, Int) -> String = { title, versionName, totalRecords ->
     "آیا از نصب بسته «$title» ($versionName) شامل $totalRecords رکورد آموزشی مطمئن هستید؟ پیشرفت‌های قبلی، آزمون‌ها، یادداشت‌ها و یادآورهای شما بدون هیچ تغییری حفظ خواهند شد."
   }
+  override val jsonImportConfirmUpdateDialogBody: (String, String, String, Int, Int, Int, Int) -> String = { title, oldVersion, newVersion, newCount, modifiedCount, deprecatedCount, unchangedCount ->
+    "آیا بسته «$title» از نسخه $oldVersion به $newVersion به‌روزرسانی شود؟\n\nخلاصه تغییرات: $newCount جدید، $modifiedCount ویرایش‌شده، $deprecatedCount منقضی‌شده/حذف‌شده، $unchangedCount بدون تغییر.\n\nتمام پیشرفت‌های یادگیری، نشانک‌ها، یادداشت‌ها، یادآورها و سوابق/نمرات آزمون‌های قبلی کاملاً حفظ می‌شوند."
+  }
   override val jsonImportConfirmProceedAction = "نصب بسته"
+  override val jsonImportConfirmUpdateProceedAction = "اعمال به‌روزرسانی"
   override val jsonImportSuccessTitle = "بسته آموزشی با موفقیت وارد شد"
+  override val jsonImportUpdateSuccessTitle = "بسته آموزشی با موفقیت به‌روزرسانی شد"
   override val jsonImportSuccessBody: (String, Int) -> String = { title, importedRecords ->
     "بسته «$title» پس از اعتبارسنجی کامل به صورت تراکنشی نصب شد ($importedRecords رکورد آموزشی). سوابق مطالعه محلی شما دست‌نخورده باقی ماندند."
   }
+  override val jsonImportUpdateSuccessBody: (String, String, Int, Int, Int, Int) -> String = { title, newVersion, newCount, updatedCount, deprecatedCount, unchangedCount ->
+    "بسته «$title» به صورت اتمی به نسخه $newVersion ارتقا یافت ($newCount جدید، $updatedCount ویرایش‌شده، $deprecatedCount منقضی‌شده، $unchangedCount بدون تغییر). پیشرفت یادگیری و سوابق آزمون‌های قبلی شما حفظ شدند."
+  }
   override val jsonImportInspectCoursesAction = "مشاهده دوره‌ها"
   override val jsonImportInspectPathAction = "مشاهده مسیر یادگیری"
-  override val jsonImportFailureTitle = "ورود بسته انجام نشد"
+  override val jsonImportFailureTitle = "عملیات انجام نشد"
+  override val archivedLessonBadge = "بایگانی‌شده"
+  override val archivedLessonReaderTitle = "درس بایگانی‌شده (فقط خواندنی)"
+  override val archivedLessonReaderBody = "این درس در به‌روزرسانی جدیدتر بسته آموزشی بایگانی شده است. پیشرفت ثبت‌شده، نشانک و یادداشت‌های شخصی شما همچنان به صورت ایمن محفوظ هستند."
+  override val archivedLessonCompletionNote = "ثبت تکمیل جدید برای درس‌های بایگانی‌شده غیرفعال است."
+  override val safReadErrorCodeLabel: (String) -> String = { codeName ->
+    when (codeName.uppercase()) {
+      "REMOTE_OR_UNSUPPORTED_URI" -> "نشانی نامعتبر یا غیرمحلی"
+      "PERMISSION_DENIED" -> "عدم دسترسی به فایل"
+      "UNSUPPORTED_FILE_TYPE" -> "فرمت فایل پشتیبانی نمی‌شود"
+      "FILE_NOT_FOUND" -> "فایل یافت نشد"
+      "EMPTY_FILE" -> "فایل خالی است"
+      "FILE_TOO_LARGE" -> "حجم فایل بیش از ۲۰ مگابایت است"
+      "INVALID_UTF8" -> "کدگذاری UTF-8 نامعتبر است"
+      "IO_ERROR" -> "خطای خواندن فایل محلی"
+      else -> codeName
+    }
+  }
+  override val contentRevisionSummaryLabel: (String, String, String, Int?, Int, String) -> String = { changeKey, entityTypeKey, entityId, prevVersion, nextVersion, _ ->
+    val entityLabel = jsonImportDiffEntityLabel(entityTypeKey)
+    val changeLabel = jsonImportDiffChangeLabel(changeKey)
+    if (prevVersion != null) {
+      "$changeLabel $entityLabel «$entityId» (نسخه $prevVersion ← $nextVersion)"
+    } else {
+      "$changeLabel $entityLabel «$entityId» در نسخه $nextVersion"
+    }
+  }
+  override val contentHistorySummaryLabel: (String, Boolean, Int, Int, Int, Int, Int, String) -> String = { status, isUpdate, importedCount, updatedCount, deprecatedCount, unchangedCount, conflictCount, _ ->
+    val statusText = contentImportStatusLabel(status)
+    if (isUpdate) {
+      "$statusText · $importedCount جدید، $updatedCount ویرایش، $deprecatedCount منقضی، $unchangedCount بدون تغییر" +
+        if (conflictCount > 0) "، $conflictCount تداخل" else ""
+    } else {
+      "$statusText · $importedCount رکورد"
+    }
+  }
   override val aboutTitle = "درباره F ADMIN"
   override val aboutSubtitle = "آکادمی آفلاین مدیریت حرفه‌ای اینستاگرام"
   override val aboutMissionTitle = "آموزش جامع برای همه اکانت‌ها"

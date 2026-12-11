@@ -77,11 +77,15 @@ class ContentPackageValidator(
       )
     }
 
+    val fallbackChecksum = fileMetadata?.sha256Checksum?.takeIf { it.isNotBlank() }
+      ?: AndroidSafJsonFileReader.sha256Hex(rawJson.toByteArray(Charsets.UTF_8))
+
     return validateParsedPackage(
       dto = dto,
       fileMetadata = fileMetadata,
       existingDb = existingDb,
       nowMillis = nowMillis,
+      fallbackChecksumSha256 = fallbackChecksum,
     )
   }
 
@@ -90,6 +94,7 @@ class ContentPackageValidator(
     fileMetadata: SafSelectedFileMetadata?,
     existingDb: ExistingDatabaseImportContext,
     nowMillis: Long = System.currentTimeMillis(),
+    fallbackChecksumSha256: String = "",
   ): PackageValidationReport {
     val diagnostics = mutableListOf<ImportValidationDiagnostic>()
 
@@ -238,6 +243,11 @@ class ContentPackageValidator(
     val activeModuleLevelById = mutableMapOf<String, String>()
     val activeLevelCourseById = mutableMapOf<String, String>()
 
+    val allLessonChapterById = mutableMapOf<String, String>()
+    val allChapterModuleById = mutableMapOf<String, String>()
+    val allModuleLevelById = mutableMapOf<String, String>()
+    val allLevelCourseById = mutableMapOf<String, String>()
+
     dto.courses.forEachIndexed { courseIdx, course ->
       val coursePath = "courses[$courseIdx]"
       val cId = course.courseId.trim()
@@ -347,8 +357,11 @@ class ContentPackageValidator(
           )
         }
 
-        if (level.isActive && course.isPublished && lId.isNotEmpty() && cId.isNotEmpty()) {
-          activeLevelCourseById[lId] = cId
+        if (lId.isNotEmpty() && cId.isNotEmpty()) {
+          allLevelCourseById[lId] = cId
+          if (level.isActive && course.isPublished) {
+            activeLevelCourseById[lId] = cId
+          }
         }
 
         levelEntities += CourseLevelEntity(
@@ -403,8 +416,11 @@ class ContentPackageValidator(
             )
           }
 
-          if (module.isActive && level.isActive && course.isPublished && mId.isNotEmpty() && lId.isNotEmpty()) {
-            activeModuleLevelById[mId] = lId
+          if (mId.isNotEmpty() && lId.isNotEmpty()) {
+            allModuleLevelById[mId] = lId
+            if (module.isActive && level.isActive && course.isPublished) {
+              activeModuleLevelById[mId] = lId
+            }
           }
 
           moduleEntities += ModuleEntity(
@@ -458,8 +474,11 @@ class ContentPackageValidator(
               )
             }
 
-            if (chapter.isActive && module.isActive && level.isActive && course.isPublished && chId.isNotEmpty() && mId.isNotEmpty()) {
-              activeChapterModuleById[chId] = mId
+            if (chId.isNotEmpty() && mId.isNotEmpty()) {
+              allChapterModuleById[chId] = mId
+              if (chapter.isActive && module.isActive && level.isActive && course.isPublished) {
+                activeChapterModuleById[chId] = mId
+              }
             }
 
             chapterEntities += ChapterEntity(
@@ -521,8 +540,11 @@ class ContentPackageValidator(
                 diagnostics = diagnostics,
               )
 
-              if (lesson.isActive && chapter.isActive && module.isActive && level.isActive && course.isPublished && lsnId.isNotEmpty() && chId.isNotEmpty()) {
-                activeLessonChapterById[lsnId] = chId
+              if (lsnId.isNotEmpty() && chId.isNotEmpty()) {
+                allLessonChapterById[lsnId] = chId
+                if (lesson.isActive && chapter.isActive && module.isActive && level.isActive && course.isPublished) {
+                  activeLessonChapterById[lsnId] = chId
+                }
               }
 
               lessonEntities += LessonEntity(
@@ -748,11 +770,17 @@ class ContentPackageValidator(
     }
 
     // Second pass: run authoritative AssessmentValidator against collected link hierarchy
-    val linkContext = AssessmentCurriculumLinkContext(
+    val activeLinkContext = AssessmentCurriculumLinkContext(
       activeLessonChapterById = activeLessonChapterById,
       activeChapterModuleById = activeChapterModuleById,
       activeModuleLevelById = activeModuleLevelById,
       activeLevelCourseById = activeLevelCourseById,
+    )
+    val allLinkContext = AssessmentCurriculumLinkContext(
+      activeLessonChapterById = allLessonChapterById,
+      activeChapterModuleById = allChapterModuleById,
+      activeModuleLevelById = allModuleLevelById,
+      activeLevelCourseById = allLevelCourseById,
     )
     pendingAssessments.forEach { (asmtPath, _, asmtEntity) ->
       val qList = questionsByAssessmentId[asmtEntity.assessmentId].orEmpty()
@@ -761,7 +789,7 @@ class ContentPackageValidator(
         assessment = asmtEntity,
         questions = qList,
         options = oList,
-        curriculumContext = linkContext,
+        curriculumContext = if (asmtEntity.isActive) activeLinkContext else allLinkContext,
       )
       if (!result.isValid) {
         result.issues.forEach { issue ->
@@ -775,59 +803,9 @@ class ContentPackageValidator(
       }
     }
 
-    // Third pass: check DB compatibility, duplicate version, and ID collisions BEFORE any DB mutation
-    var compatibilityStatus = ImportCompatibilityStatus.NEW_PACKAGE
-    var existingMatchingCount = 0
-    var conflictCount = 0
-
-    val sameIdPkg = existingDb.installedPackages.firstOrNull { it.packageId == pkgId }
-    val sameKeyPkg = existingDb.installedPackages.firstOrNull { it.packageKey == pkgKey }
-
-    when {
-      sameIdPkg != null && sameIdPkg.installedVersionCode == dto.versionCode -> {
-        compatibilityStatus = ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION
-        diagnostics += error(
-          code = "DUPLICATE_PACKAGE_VERSION",
-          path = "packageId",
-          messageEn = "Package '$pkgId' version ${dto.versionName} (${dto.versionCode}) is already installed. Duplicate imports are skipped cleanly.",
-          messageFa = "بسته «$pkgId» با نسخه ${dto.versionName} (${dto.versionCode}) قبلاً نصب شده است و دوباره وارد نمی‌شود.",
-        )
-      }
-      sameIdPkg != null -> {
-        compatibilityStatus = ImportCompatibilityStatus.VERSION_CONFLICT_UNSUPPORTED_UPDATE
-        diagnostics += error(
-          code = "PACKAGE_UPDATE_UNSUPPORTED_IN_PHASE",
-          path = "versionCode",
-          messageEn = "Package '$pkgId' is already installed at v${sameIdPkg.installedVersionCode} (${sameIdPkg.installedVersionName}). Updating to v${dto.versionCode} requires package update support.",
-          messageFa = "بسته «$pkgId» هم‌اکنون با نسخه ${sameIdPkg.installedVersionName} نصب است. جایگزینی یا ارتقای بسته در این مرحله انجام نمی‌شود.",
-        )
-      }
-      sameKeyPkg != null -> {
-        compatibilityStatus = ImportCompatibilityStatus.VERSION_CONFLICT_UNSUPPORTED_UPDATE
-        diagnostics += error(
-          code = "PACKAGE_KEY_CONFLICT",
-          path = "packageKey",
-          messageEn = "Package key '$pkgKey' is already registered by installed package '${sameKeyPkg.packageId}'.",
-          messageFa = "کلید بسته «$pkgKey» هم‌اکنون به بسته نصب‌شده «${sameKeyPkg.packageId}» اختصاص دارد.",
-        )
-      }
-    }
-
-    val collisions = findDatabaseIdCollisions(
-      existingDb = existingDb,
-      courses = courseEntities,
-      levels = levelEntities,
-      modules = moduleEntities,
-      chapters = chapterEntities,
-      lessons = lessonEntities,
-      objectives = objectiveEntities,
-      contents = contentEntities,
-      exercises = exerciseEntities,
-      assessments = assessmentEntities,
-      questions = questionEntities,
-      options = optionEntities,
-    )
-
+    // Third pass: package identity/version/checksum compatibility & deterministic diff BEFORE any DB mutation
+    val effectiveChecksum = fileMetadata?.sha256Checksum?.takeIf { it.isNotBlank() }
+      ?: fallbackChecksumSha256
     val totalEntities = courseEntities.size +
       levelEntities.size +
       moduleEntities.size +
@@ -840,19 +818,182 @@ class ContentPackageValidator(
       questionEntities.size +
       optionEntities.size
 
-    if (compatibilityStatus == ImportCompatibilityStatus.ALREADY_INSTALLED_EXACT_VERSION) {
-      existingMatchingCount = totalEntities
-    } else if (collisions.isNotEmpty()) {
-      conflictCount = collisions.size
-      if (compatibilityStatus == ImportCompatibilityStatus.NEW_PACKAGE) {
-        compatibilityStatus = ImportCompatibilityStatus.ID_COLLISION_WITH_EXISTING_DATA
+    val sameIdPkg = existingDb.installedPackages.firstOrNull { it.packageId == pkgId }
+    val sameKeyPkg = existingDb.installedPackages.firstOrNull { it.packageKey == pkgKey }
+    val isCoreFormatIncompatible =
+      dto.schemaVersion != supportedSchemaVersion ||
+        dto.minSupportedAppVersion < 1 ||
+        dto.minSupportedAppVersion > appVersionCode ||
+        dto.versionCode < 1
+
+    var compatibilityStatus = ImportCompatibilityStatus.NEW_PACKAGE
+    var existingMatchingCount = 0
+    var conflictCount = 0
+    var newRecordsCount = 0
+    var modifiedRecordsCount = 0
+    var unchangedRecordsCount = 0
+    var removedRecordsCount = 0
+    var deprecatedRecordsCount = 0
+    var isPackageUpdate = false
+    var diffResult: PackageDiffResult? = null
+
+    val hasIdentityMismatch =
+      (sameIdPkg != null && sameIdPkg.packageKey != pkgKey) ||
+        (sameKeyPkg != null && sameKeyPkg.packageId != pkgId)
+
+    when {
+      hasIdentityMismatch -> {
+        compatibilityStatus = ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE
+        conflictCount = 1
+        if (sameIdPkg != null && sameIdPkg.packageKey != pkgKey) {
+          diagnostics += error(
+            code = "PACKAGE_KEY_CONFLICT",
+            path = "packageKey",
+            messageEn = "Package '$pkgId' is already registered with key '${sameIdPkg.packageKey}', which does not match '$pkgKey'.",
+            messageFa = "بسته «$pkgId» با کلید «${sameIdPkg.packageKey}» ثبت شده است و با کلید «$pkgKey» مطابقت ندارد.",
+          )
+        }
+        if (sameKeyPkg != null && sameKeyPkg.packageId != pkgId) {
+          diagnostics += error(
+            code = "PACKAGE_KEY_CONFLICT",
+            path = "packageKey",
+            messageEn = "Package key '$pkgKey' is already registered by installed package '${sameKeyPkg.packageId}'.",
+            messageFa = "کلید بسته «$pkgKey» هم‌اکنون به بسته نصب‌شده «${sameKeyPkg.packageId}» اختصاص دارد.",
+          )
+        }
       }
-      diagnostics += error(
-        code = "ENTITY_ID_CONFLICT",
-        path = "curriculum",
-        messageEn = "${collisions.size} content identifier(s) already exist in the local database (e.g. ${collisions.take(3).joinToString(", ")}). Existing curriculum and progress were kept untouched.",
-        messageFa = "${collisions.size} شناسه محتوا هم‌اکنون در پایگاه‌داده محلی وجود دارد (مثلاً ${collisions.take(3).joinToString("، ")}). داده‌های فعلی بدون تغییر حفظ شدند.",
-      )
+
+      sameIdPkg != null -> {
+        isPackageUpdate = true
+        when {
+          isCoreFormatIncompatible -> {
+            compatibilityStatus = ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE
+          }
+
+          dto.versionCode < sameIdPkg.installedVersionCode -> {
+            compatibilityStatus = ImportCompatibilityStatus.OLDER_VERSION_REJECTED
+            diagnostics += error(
+              code = "OLDER_VERSION_REJECTED",
+              path = "versionCode",
+              messageEn = "Installed package '$pkgId' is v${sameIdPkg.installedVersionCode} (${sameIdPkg.installedVersionName}). Downgrading to older v${dto.versionCode} (${dto.versionName}) is rejected.",
+              messageFa = "نسخه نصب‌شده بسته «$pkgId» کد ${sameIdPkg.installedVersionCode} (${sameIdPkg.installedVersionName}) است. بازگشت به نسخه قدیمی‌تر ${dto.versionCode} (${dto.versionName}) مجاز نیست.",
+            )
+          }
+
+          dto.versionCode == sameIdPkg.installedVersionCode -> {
+            val installedSum = sameIdPkg.checksumSha256.trim()
+            val incomingSum = effectiveChecksum.trim()
+            val checksumDiffers = installedSum.isNotEmpty() &&
+              incomingSum.isNotEmpty() &&
+              !installedSum.equals(incomingSum, ignoreCase = true)
+
+            existingMatchingCount = totalEntities
+            if (checksumDiffers) {
+              compatibilityStatus = ImportCompatibilityStatus.SAME_VERSION_CHECKSUM_CONFLICT
+              conflictCount = 1
+              diagnostics += error(
+                code = "SAME_VERSION_CHECKSUM_CONFLICT",
+                path = "versionCode",
+                messageEn = "Package '$pkgId' v${dto.versionName} (${dto.versionCode}) is already installed with a different SHA-256 checksum. Bump versionCode to publish an update.",
+                messageFa = "بسته «$pkgId» با نسخه ${dto.versionName} (${dto.versionCode}) اما با امضای SHA-256 متفاوت از قبل نصب است. برای انتشار تغییر، کد نسخه را افزایش دهید.",
+              )
+            } else {
+              compatibilityStatus = ImportCompatibilityStatus.EXACT_DUPLICATE
+              diagnostics += error(
+                code = "DUPLICATE_PACKAGE_VERSION",
+                path = "packageId",
+                messageEn = "Package '$pkgId' version ${dto.versionName} (${dto.versionCode}) is already installed with matching checksum. Duplicate import is skipped cleanly.",
+                messageFa = "بسته «$pkgId» با نسخه ${dto.versionName} (${dto.versionCode}) و امضای یکسان قبلاً نصب شده است و دوباره وارد نمی‌شود.",
+              )
+            }
+          }
+
+          else -> {
+            // dto.versionCode > sameIdPkg.installedVersionCode -> compute deterministic diff
+            val existingSnapshot = existingDb.packageSnapshotsById[sameIdPkg.packageId]
+              ?: ExistingPackageCurriculumSnapshot(packageEntity = sameIdPkg)
+            val computedDiff = ContentPackageDiffEngine.computeDiff(
+              packageId = pkgId,
+              previousVersionCode = sameIdPkg.installedVersionCode,
+              targetVersionCode = dto.versionCode,
+              existingSnapshot = existingSnapshot,
+              existingDb = existingDb,
+              incomingCourses = courseEntities,
+              incomingLevels = levelEntities,
+              incomingModules = moduleEntities,
+              incomingChapters = chapterEntities,
+              incomingLessons = lessonEntities,
+              incomingObjectives = objectiveEntities,
+              incomingContents = contentEntities,
+              incomingExercises = exerciseEntities,
+              incomingAssessments = assessmentEntities,
+              incomingQuestions = questionEntities,
+              incomingOptions = optionEntities,
+            )
+            diffResult = computedDiff
+            newRecordsCount = computedDiff.newCount
+            modifiedRecordsCount = computedDiff.modifiedCount
+            unchangedRecordsCount = computedDiff.unchangedCount
+            removedRecordsCount = computedDiff.removedCount
+            deprecatedRecordsCount = computedDiff.newlyDeprecatedCount
+            existingMatchingCount = computedDiff.unchangedCount + computedDiff.modifiedCount
+            conflictCount = computedDiff.conflictCount
+
+            val conflictEntries = computedDiff.entries.filter { it.changeType == DiffChangeType.CONFLICT }
+            if (conflictEntries.isNotEmpty()) {
+              diagnostics += error(
+                code = "ENTITY_ID_CONFLICT",
+                path = "curriculum",
+                messageEn = "${conflictEntries.size} blocking conflict(s) detected during update diff (e.g. ${conflictEntries.take(3).joinToString("; ") { "${it.entityType.storageKey}:${it.entityId}" }}). Existing data kept untouched.",
+                messageFa = "${conflictEntries.size} تداخل مسدودکننده هنگام بررسی تغییرات نسخه جدید شناسایی شد. داده‌های فعلی بدون تغییر حفظ شدند.",
+              )
+            }
+
+            compatibilityStatus = if (
+              computedDiff.hasBlockingConflicts ||
+              diagnostics.any { it.severity == ValidationSeverity.ERROR }
+            ) {
+              ImportCompatibilityStatus.UPDATE_WITH_BLOCKING_CONFLICTS
+            } else {
+              ImportCompatibilityStatus.COMPATIBLE_NEWER_VERSION
+            }
+          }
+        }
+      }
+
+      else -> {
+        val collisions = findDatabaseIdCollisions(
+          existingDb = existingDb,
+          courses = courseEntities,
+          levels = levelEntities,
+          modules = moduleEntities,
+          chapters = chapterEntities,
+          lessons = lessonEntities,
+          objectives = objectiveEntities,
+          contents = contentEntities,
+          exercises = exerciseEntities,
+          assessments = assessmentEntities,
+          questions = questionEntities,
+          options = optionEntities,
+        )
+        if (collisions.isNotEmpty()) {
+          conflictCount = collisions.size
+          compatibilityStatus = ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE
+          diagnostics += error(
+            code = "ENTITY_ID_CONFLICT",
+            path = "curriculum",
+            messageEn = "${collisions.size} content identifier(s) already exist in the local database (e.g. ${collisions.take(3).joinToString(", ")}). Existing curriculum and progress were kept untouched.",
+            messageFa = "${collisions.size} شناسه محتوا هم‌اکنون در پایگاه‌داده محلی وجود دارد (مثلاً ${collisions.take(3).joinToString("، ")}). داده‌های فعلی بدون تغییر حفظ شدند.",
+          )
+        } else if (isCoreFormatIncompatible) {
+          compatibilityStatus = ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE
+        } else {
+          compatibilityStatus = ImportCompatibilityStatus.NEW_PACKAGE
+          if (diagnostics.none { it.severity == ValidationSeverity.ERROR }) {
+            newRecordsCount = totalEntities
+          }
+        }
+      }
     }
 
     val hasErrors = diagnostics.any { it.severity == ValidationSeverity.ERROR }
@@ -861,12 +1002,6 @@ class ContentPackageValidator(
       hasErrors -> PackageValidationVerdict.INVALID
       hasWarnings -> PackageValidationVerdict.VALID_WITH_WARNINGS
       else -> PackageValidationVerdict.VALID
-    }
-
-    val newRecordsCount = if (compatibilityStatus == ImportCompatibilityStatus.NEW_PACKAGE && !hasErrors) {
-      totalEntities
-    } else {
-      0
     }
 
     val preview = ImportPreviewSummary(
@@ -886,11 +1021,20 @@ class ContentPackageValidator(
       englishLocalizedItemsCount = englishItemsCount,
       persianLocalizedItemsCount = persianItemsCount,
       newRecordsCount = newRecordsCount,
+      modifiedRecordsCount = modifiedRecordsCount,
+      unchangedRecordsCount = unchangedRecordsCount,
+      removedRecordsCount = removedRecordsCount,
+      deprecatedRecordsCount = deprecatedRecordsCount,
       existingMatchingCount = existingMatchingCount,
       conflictCount = conflictCount,
     )
 
-    val validatedBundle = if (!hasErrors && compatibilityStatus == ImportCompatibilityStatus.NEW_PACKAGE) {
+    val canBuildBundle = !hasErrors &&
+      conflictCount == 0 &&
+      (compatibilityStatus == ImportCompatibilityStatus.NEW_PACKAGE ||
+        compatibilityStatus == ImportCompatibilityStatus.COMPATIBLE_NEWER_VERSION)
+
+    val validatedBundle = if (canBuildBundle) {
       val effectiveTitle = pkgTitleEn.ifBlank { pkgTitleFa }
       val effectiveDesc = pkgDescEn.ifBlank { pkgDescFa }
       ValidatedContentPackageBundle(
@@ -902,9 +1046,9 @@ class ContentPackageValidator(
           schemaVersion = dto.schemaVersion,
           installedVersionCode = dto.versionCode,
           installedVersionName = versionName,
-          checksumSha256 = fileMetadata?.sha256Checksum.orEmpty(),
+          checksumSha256 = effectiveChecksum,
           isActive = true,
-          installedAt = nowMillis,
+          installedAt = sameIdPkg?.installedAt ?: nowMillis,
           updatedAt = nowMillis,
           titleFa = pkgTitleFa,
           descriptionFa = pkgDescFa,
@@ -917,6 +1061,13 @@ class ContentPackageValidator(
           minSupportedAppVersion = dto.minSupportedAppVersion,
           changelog = dto.changelog.trim(),
           recordedAt = nowMillis,
+          checksumSha256 = effectiveChecksum,
+          operationType = if (isPackageUpdate) {
+            ContentPackageContract.OPERATION_PACKAGE_UPDATE
+          } else {
+            ContentPackageContract.OPERATION_INITIAL_INSTALL
+          },
+          status = ContentPackageContract.VERSION_STATUS_APPLIED,
         ),
         courses = courseEntities,
         levels = levelEntities,
@@ -929,6 +1080,7 @@ class ContentPackageValidator(
         assessments = assessmentEntities,
         questions = questionEntities,
         options = optionEntities,
+        diffResult = diffResult,
       )
     } else {
       null
@@ -944,10 +1096,17 @@ class ContentPackageValidator(
       packageTitleFa = pkgTitleFa.ifBlank { pkgTitleEn },
       packageDescription = pkgDescEn.ifBlank { pkgDescFa },
       packageDescriptionFa = pkgDescFa.ifBlank { pkgDescEn },
+      changelog = dto.changelog.trim(),
       schemaVersion = dto.schemaVersion,
       versionCode = dto.versionCode,
       versionName = versionName.takeIf { it.isNotEmpty() },
+      installedVersionCode = sameIdPkg?.installedVersionCode,
+      installedVersionName = sameIdPkg?.installedVersionName,
+      installedChecksumSha256 = sameIdPkg?.checksumSha256,
+      effectiveChecksumSha256 = effectiveChecksum,
+      isPackageUpdate = isPackageUpdate,
       previewSummary = preview,
+      diffResult = diffResult,
       diagnostics = diagnostics,
       validatedBundle = validatedBundle,
     )
@@ -1141,11 +1300,19 @@ class ContentPackageValidator(
     }
 
     val normalizedType = entity.blockType.trim().lowercase(Locale.US)
-    if (normalizedType in IMAGE_BLOCK_TYPES && entity.bodyText.isNotBlank()) {
-      if (hasProhibitedUriOrTraversal(entity.bodyText)) {
+    if (normalizedType in IMAGE_BLOCK_TYPES) {
+      if (entity.bodyText.isNotBlank() && hasProhibitedUriOrTraversal(entity.bodyText)) {
         diagnostics += error(
           code = "UNSAFE_ASSET_REFERENCE",
           path = "$path.bodyText",
+          messageEn = "Remote URLs or unsafe path traversal references are forbidden in image blocks.",
+          messageFa = "استفاده از نشانی اینترنتی یا مسیر ناامن در بلوک‌های تصویر مجاز نیست.",
+        )
+      }
+      if (entity.bodyTextFa.isNotBlank() && hasProhibitedUriOrTraversal(entity.bodyTextFa)) {
+        diagnostics += error(
+          code = "UNSAFE_ASSET_REFERENCE",
+          path = "$path.bodyTextFa",
           messageEn = "Remote URLs or unsafe path traversal references are forbidden in image blocks.",
           messageFa = "استفاده از نشانی اینترنتی یا مسیر ناامن در بلوک‌های تصویر مجاز نیست.",
         )
@@ -1249,17 +1416,18 @@ class ContentPackageValidator(
     options: List<AnswerOptionEntity>,
   ): List<String> {
     val conflicts = mutableListOf<String>()
-    courses.forEach { if (it.courseId in existingDb.existingCourseIds) conflicts += "course:${it.courseId}" }
-    levels.forEach { if (it.levelId in existingDb.existingLevelIds) conflicts += "level:${it.levelId}" }
-    modules.forEach { if (it.moduleId in existingDb.existingModuleIds) conflicts += "module:${it.moduleId}" }
-    chapters.forEach { if (it.chapterId in existingDb.existingChapterIds) conflicts += "chapter:${it.chapterId}" }
-    lessons.forEach { if (it.lessonId in existingDb.existingLessonIds) conflicts += "lesson:${it.lessonId}" }
-    objectives.forEach { if (it.objectiveId in existingDb.existingObjectiveIds) conflicts += "objective:${it.objectiveId}" }
-    contents.forEach { if (it.contentId in existingDb.existingContentIds) conflicts += "content:${it.contentId}" }
-    exercises.forEach { if (it.exerciseId in existingDb.existingExerciseIds) conflicts += "exercise:${it.exerciseId}" }
-    assessments.forEach { if (it.assessmentId in existingDb.existingAssessmentIds) conflicts += "assessment:${it.assessmentId}" }
-    questions.forEach { if (it.questionId in existingDb.existingQuestionIds) conflicts += "question:${it.questionId}" }
-    options.forEach { if (it.optionId in existingDb.existingOptionIds) conflicts += "option:${it.optionId}" }
+    val allExistingIds = existingDb.allExistingIds
+    courses.forEach { if (it.courseId in allExistingIds) conflicts += "course:${it.courseId}" }
+    levels.forEach { if (it.levelId in allExistingIds) conflicts += "level:${it.levelId}" }
+    modules.forEach { if (it.moduleId in allExistingIds) conflicts += "module:${it.moduleId}" }
+    chapters.forEach { if (it.chapterId in allExistingIds) conflicts += "chapter:${it.chapterId}" }
+    lessons.forEach { if (it.lessonId in allExistingIds) conflicts += "lesson:${it.lessonId}" }
+    objectives.forEach { if (it.objectiveId in allExistingIds) conflicts += "objective:${it.objectiveId}" }
+    contents.forEach { if (it.contentId in allExistingIds) conflicts += "content:${it.contentId}" }
+    exercises.forEach { if (it.exerciseId in allExistingIds) conflicts += "exercise:${it.exerciseId}" }
+    assessments.forEach { if (it.assessmentId in allExistingIds) conflicts += "assessment:${it.assessmentId}" }
+    questions.forEach { if (it.questionId in allExistingIds) conflicts += "question:${it.questionId}" }
+    options.forEach { if (it.optionId in allExistingIds) conflicts += "option:${it.optionId}" }
     return conflicts
   }
 
@@ -1347,7 +1515,7 @@ class ContentPackageValidator(
   ): PackageValidationReport {
     return PackageValidationReport(
       verdict = PackageValidationVerdict.INVALID,
-      compatibilityStatus = ImportCompatibilityStatus.NEW_PACKAGE,
+      compatibilityStatus = ImportCompatibilityStatus.INCOMPATIBLE_PACKAGE,
       fileMetadata = fileMetadata,
       diagnostics = listOf(
         error(

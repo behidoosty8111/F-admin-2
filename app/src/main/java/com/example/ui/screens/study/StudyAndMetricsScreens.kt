@@ -660,7 +660,20 @@ fun LearningProgressScreen(
                     )
                   }
                 }
-                LessonStatusBadge(status = item.status)
+                Column(
+                  horizontalAlignment = Alignment.End,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  LessonStatusBadge(status = item.status)
+                  if (item.isDeprecated) {
+                    StatusPill(
+                      text = strings.archivedLessonBadge,
+                      accentColor = FAdminColors.AmberWarning,
+                      containerColor = FAdminColors.AmberContainer,
+                      modifier = Modifier.testTag("bookmark_archived_badge_${item.lessonId}"),
+                    )
+                  }
+                }
               }
             }
           }
@@ -779,13 +792,26 @@ fun LearningHistoryScreen(
                   color = FAdminColors.InkMuted,
                 )
               }
-              if (entry.kind == HistoryItemKind.ASSESSMENT_ATTEMPT && entry.scorePercent != null) {
-                AttemptPassStatusPill(
-                  passed = entry.assessmentPassed,
-                  scorePercent = entry.scorePercent,
-                )
-              } else {
-                StatusPill(text = entryDetail)
+              Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                if (entry.kind == HistoryItemKind.ASSESSMENT_ATTEMPT && entry.scorePercent != null) {
+                  AttemptPassStatusPill(
+                    passed = entry.assessmentPassed,
+                    scorePercent = entry.scorePercent,
+                  )
+                } else {
+                  StatusPill(text = entryDetail)
+                }
+                if (entry.isDeprecated) {
+                  StatusPill(
+                    text = strings.archivedLessonBadge,
+                    accentColor = FAdminColors.AmberWarning,
+                    containerColor = FAdminColors.AmberContainer,
+                    modifier = Modifier.testTag("history_archived_badge_${entry.id}"),
+                  )
+                }
               }
             }
           }
