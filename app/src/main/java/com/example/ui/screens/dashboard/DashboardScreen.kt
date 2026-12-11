@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -50,6 +51,7 @@ import com.example.core.designsystem.components.SapphireAccentCard
 import com.example.core.designsystem.components.SectionHeader
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.localization.AppLanguage
+import com.example.data.curriculum.LessonProgressStatus
 import com.example.data.repository.BookmarkedLessonItem
 import com.example.data.repository.HistoryItemKind
 import com.example.data.repository.LearnerDashboardMetrics
@@ -198,26 +200,50 @@ fun DashboardScreen(
       SectionHeader(title = strings.dashboardContinueTitle)
       Spacer(modifier = Modifier.height(8.dp))
       if (metrics.continueLessonId == null) {
-        SapphireAccentCard(onClick = onOpenCourses) {
+        val allLessonsCompleted = metrics.totalCourses > 0 &&
+          metrics.totalLessons > 0 &&
+          metrics.completedLessons >= metrics.totalLessons
+        SapphireAccentCard(
+          modifier = Modifier.testTag(
+            if (allLessonsCompleted) "dashboard_continue_all_done_card" else "dashboard_continue_empty_card"
+          ),
+          onClick = onOpenCourses,
+        ) {
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Icon(
-              imageVector = Icons.Outlined.PlayCircleOutline,
+              imageVector = if (allLessonsCompleted) {
+                Icons.Outlined.CheckCircleOutline
+              } else {
+                Icons.Outlined.PlayCircleOutline
+              },
               contentDescription = null,
-              tint = FAdminColors.SapphireAccent,
+              tint = if (allLessonsCompleted) {
+                FAdminColors.EmeraldSuccess
+              } else {
+                FAdminColors.SapphireAccent
+              },
               modifier = Modifier.size(32.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = strings.dashboardContinueEmptyTitle,
+                text = if (allLessonsCompleted) {
+                  strings.dashboardContinueAllDoneTitle
+                } else {
+                  strings.dashboardContinueEmptyTitle
+                },
                 style = MaterialTheme.typography.titleMedium,
                 color = FAdminColors.InkPrimary,
               )
               Spacer(modifier = Modifier.height(4.dp))
               Text(
-                text = strings.dashboardContinueEmptyBody,
+                text = if (allLessonsCompleted) {
+                  strings.dashboardContinueAllDoneBody
+                } else {
+                  strings.dashboardContinueEmptyBody
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = FAdminColors.InkSecondary,
               )
@@ -231,6 +257,11 @@ fun DashboardScreen(
         } else {
           metrics.continueLessonTitle ?: activeLessonId
         }
+        val actionDesc = if (metrics.continueLessonStatus == LessonProgressStatus.AVAILABLE) {
+          strings.lessonOverviewStartReadingAction
+        } else {
+          strings.dashboardContinueResumeAction
+        }
         SapphireAccentCard(
           modifier = Modifier.testTag("dashboard_continue_lesson_card"),
           onClick = { onContinueLesson(activeLessonId) },
@@ -242,14 +273,14 @@ fun DashboardScreen(
           ) {
             Icon(
               imageVector = Icons.Outlined.PlayCircleOutline,
-              contentDescription = strings.dashboardContinueResumeAction,
+              contentDescription = actionDesc,
               tint = FAdminColors.SapphireAccent,
               modifier = Modifier.size(30.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
               Text(
                 text = continueTitle,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                 color = FAdminColors.InkPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -403,8 +434,18 @@ fun DashboardScreen(
           trackColor = FAdminColors.CharcoalHigh,
         )
         Spacer(modifier = Modifier.height(10.dp))
+        val hasInstalledOrTodayActivity = metrics.totalCourses > 0 ||
+          metrics.todayCompletedMinutes > 0 ||
+          metrics.todayCompletedLessons > 0
         Text(
-          text = strings.dashboardTodayEmptyBody,
+          text = if (hasInstalledOrTodayActivity) {
+            strings.dashboardTodayActiveBody(
+              metrics.todayCompletedLessons,
+              metrics.todayTargetLessons,
+            )
+          } else {
+            strings.dashboardTodayEmptyBody
+          },
           style = MaterialTheme.typography.bodySmall,
           color = FAdminColors.InkSecondary,
         )
@@ -558,7 +599,23 @@ fun DashboardScreen(
                 if (attNum != null) "$attNum · ${entry.detail}" else entry.detail
               }
             }
-            ObsidianCard(contentPadding = 12.dp) {
+            val entryClick: (() -> Unit)? = when (entry.kind) {
+              HistoryItemKind.ASSESSMENT_ATTEMPT -> {
+                if (entry.assessmentId != null && entry.attemptId != null) {
+                  { onOpenAttemptResult(entry.assessmentId, entry.attemptId) }
+                } else null
+              }
+              HistoryItemKind.LESSON_PROGRESS -> {
+                entry.lessonId?.let { targetId -> { onContinueLesson(targetId) } }
+              }
+              HistoryItemKind.DAILY_PLAN -> {
+                { onOpenDailyLearning() }
+              }
+            }
+            ObsidianCard(
+              onClick = entryClick,
+              contentPadding = 12.dp,
+            ) {
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

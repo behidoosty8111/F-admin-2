@@ -497,9 +497,25 @@ fun AssessmentPlayerScreen(
   val item = successData?.catalogItem
   val sessionState = successData?.activeSessionState
   val assessmentId = item?.assessment?.assessmentId
+  var hasNavigatedToResult by rememberSaveable(assessmentId) { mutableStateOf(false) }
 
-  LaunchedEffect(assessmentId, item?.isLocked, item?.validation?.isValid, sessionState?.session?.pendingSubmissionKey) {
-    if (assessmentId != null && item.validation.isValid && !item.isLocked && sessionState == null) {
+  LaunchedEffect(
+    assessmentId,
+    item?.isLocked,
+    item?.validation?.isValid,
+    sessionState?.session?.pendingSubmissionKey,
+    actionState.isSubmitting,
+    actionState.lastSubmitOutcome,
+    hasNavigatedToResult,
+  ) {
+    if (assessmentId != null &&
+      item.validation.isValid &&
+      !item.isLocked &&
+      sessionState == null &&
+      !actionState.isSubmitting &&
+      actionState.lastSubmitOutcome == null &&
+      !hasNavigatedToResult
+    ) {
       onEnsureSessionStarted(assessmentId)
     }
   }
@@ -507,6 +523,7 @@ fun AssessmentPlayerScreen(
   LaunchedEffect(actionState.lastSubmitOutcome) {
     val outcome = actionState.lastSubmitOutcome ?: return@LaunchedEffect
     if (outcome is AssessmentSubmitOutcome.Submitted) {
+      hasNavigatedToResult = true
       onClearSubmitOutcome()
       onNavigateToResult(outcome.assessmentId, outcome.attemptId)
     }

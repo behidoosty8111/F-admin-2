@@ -193,4 +193,5 @@ data class LessonReaderData(
   val previousLesson: LessonAdjacentRef?,
   val nextLesson: LessonAdjacentRef?,
   val assessments: List<LinkedAssessmentSummary> = emptyList(),
+  val isDeprecatedArchive: Boolean = false,
 )

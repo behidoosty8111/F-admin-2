@@ -20,16 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddAlert
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,13 +59,9 @@ import com.example.core.designsystem.components.PrimarySapphireButton
 import com.example.core.designsystem.components.SapphireAccentCard
 import com.example.core.designsystem.components.SecondaryCharcoalButton
 import com.example.core.designsystem.components.SectionHeader
-import com.example.core.designsystem.components.StatusPill
 import com.example.core.localization.AppLanguage
 import com.example.data.local.datastore.StudyPreferences
-import com.example.data.local.db.entity.ContentImportHistoryEntity
-import com.example.data.local.db.entity.ContentPackageEntity
 import com.example.data.local.db.entity.ReminderEntity
-import com.example.data.repository.ContentArchitectureReadiness
 import com.example.ui.theme.FAdminColors
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalFAdminSpacing
@@ -243,6 +236,7 @@ fun RemindersScreen(
               Switch(
                 checked = reminder.isEnabled,
                 onCheckedChange = { onToggleReminder(reminder.reminderId, it) },
+                modifier = Modifier.testTag("reminder_toggle_${reminder.reminderId}"),
                 colors = SwitchDefaults.colors(
                   checkedThumbColor = FAdminColors.ObsidianDeep,
                   checkedTrackColor = FAdminColors.SapphireAccent,
@@ -250,7 +244,9 @@ fun RemindersScreen(
               )
               IconButton(
                 onClick = { onDeleteReminder(reminder.reminderId) },
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier
+                  .size(48.dp)
+                  .testTag("reminder_delete_btn_${reminder.reminderId}"),
               ) {
                 Icon(
                   imageVector = Icons.Outlined.DeleteOutline,
@@ -301,6 +297,7 @@ fun RemindersScreen(
             onValueChange = { title = it },
             label = strings.remindersNameLabel,
             placeholder = strings.remindersDefaultTitle,
+            testTag = "reminder_title_input",
           )
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FAdminTextField(
@@ -310,6 +307,7 @@ fun RemindersScreen(
               placeholder = "20",
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               modifier = Modifier.weight(1f),
+              testTag = "reminder_hour_input",
             )
             FAdminTextField(
               value = minuteText,
@@ -318,6 +316,7 @@ fun RemindersScreen(
               placeholder = "00",
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               modifier = Modifier.weight(1f),
+              testTag = "reminder_minute_input",
             )
           }
         }
@@ -336,6 +335,7 @@ fun RemindersScreen(
             showAddDialog = false
             editingReminder = null
           },
+          modifier = Modifier.testTag("reminder_dialog_save_btn"),
         ) {
           Text(strings.saveAction, color = FAdminColors.SapphireAccent)
         }
@@ -346,6 +346,7 @@ fun RemindersScreen(
             showAddDialog = false
             editingReminder = null
           },
+          modifier = Modifier.testTag("reminder_dialog_cancel_btn"),
         ) {
           Text(strings.cancelAction, color = FAdminColors.InkSecondary)
         }
@@ -585,216 +586,6 @@ fun LanguageSettingsScreen(
                 selectedColor = FAdminColors.SapphireAccent,
                 unselectedColor = FAdminColors.InkMuted,
               ),
-            )
-          }
-        }
-      }
-    }
-  }
-}
-
-/** Screen 16: Content Management */
-@Composable
-fun ContentManagementScreen(
-  packages: List<ContentPackageEntity>,
-  importHistory: List<ContentImportHistoryEntity>,
-  onOpenJsonImport: () -> Unit,
-  onBack: () -> Unit,
-) {
-  val strings = LocalFAdminStrings.current
-  val spacing = LocalFAdminSpacing.current
-
-  Scaffold(
-    containerColor = FAdminColors.ObsidianDeep,
-    topBar = {
-      FAdminSubScreenTopBar(
-        title = strings.contentMgmtTitle,
-        subtitle = strings.contentMgmtSubtitle,
-        onBack = onBack,
-      )
-    },
-  ) { innerPadding ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(innerPadding)
-        .testTag("content_management_screen"),
-      contentPadding = PaddingValues(spacing.screenPadding),
-      verticalArrangement = Arrangement.spacedBy(spacing.md),
-    ) {
-      item {
-        PrimarySapphireButton(
-          text = strings.contentOpenJsonImportAction,
-          onClick = onOpenJsonImport,
-          icon = Icons.Outlined.UploadFile,
-          modifier = Modifier.fillMaxWidth(),
-          testTag = "content_open_json_import_btn",
-        )
-      }
-
-      item {
-        SectionHeader(title = strings.contentInstalledPackagesTitle)
-      }
-
-      if (packages.isEmpty()) {
-        item {
-          FAdminEmptyState(
-            title = strings.contentInstalledEmptyTitle,
-            description = strings.contentInstalledEmptyBody,
-            icon = Icons.Outlined.FolderZip,
-            showVaultArtwork = true,
-          )
-        }
-      } else {
-        items(packages, key = { it.packageId }) { pkg ->
-          ObsidianCard {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = pkg.title,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = FAdminColors.InkPrimary,
-                )
-                Text(
-                  text = pkg.installedVersionName,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = FAdminColors.InkSecondary,
-                )
-              }
-              StatusPill(text = "v${pkg.installedVersionCode}")
-            }
-          }
-        }
-      }
-
-      item {
-        SectionHeader(title = strings.contentImportHistoryTitle)
-      }
-
-      if (importHistory.isEmpty()) {
-        item {
-          ObsidianCard {
-            Text(
-              text = strings.contentImportHistoryEmpty,
-              style = MaterialTheme.typography.bodyMedium,
-              color = FAdminColors.InkSecondary,
-            )
-          }
-        }
-      } else {
-        items(importHistory, key = { it.importId }) { entry ->
-          ObsidianCard {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Text(
-                text = entry.sourceFileName,
-                style = MaterialTheme.typography.titleSmall,
-                color = FAdminColors.InkPrimary,
-              )
-              StatusPill(text = entry.status)
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-/** Screen 17: JSON Import Entry Point */
-@Composable
-fun JsonImportScreen(
-  readiness: ContentArchitectureReadiness,
-  onBack: () -> Unit,
-) {
-  val strings = LocalFAdminStrings.current
-  val spacing = LocalFAdminSpacing.current
-
-  Scaffold(
-    containerColor = FAdminColors.ObsidianDeep,
-    topBar = {
-      FAdminSubScreenTopBar(
-        title = strings.jsonImportTitle,
-        subtitle = strings.jsonImportSubtitle,
-        onBack = onBack,
-      )
-    },
-  ) { innerPadding ->
-    LazyColumn(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(innerPadding)
-        .testTag("json_import_screen"),
-      contentPadding = PaddingValues(spacing.screenPadding),
-      verticalArrangement = Arrangement.spacedBy(spacing.md),
-    ) {
-      item {
-        FAdminEmptyState(
-          title = strings.jsonImportPhase3Title,
-          description = strings.jsonImportPhase3Body,
-          icon = Icons.Outlined.UploadFile,
-          showVaultArtwork = true,
-        )
-      }
-
-      item {
-        SapphireAccentCard {
-          Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.Lock,
-              contentDescription = null,
-              tint = FAdminColors.EmeraldSuccess,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = strings.jsonImportSafNoticeTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = FAdminColors.InkPrimary,
-              )
-              Spacer(modifier = Modifier.height(4.dp))
-              Text(
-                text = strings.jsonImportSafNoticeBody,
-                style = MaterialTheme.typography.bodySmall,
-                color = FAdminColors.InkSecondary,
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusPill(text = "Schema v${readiness.supportedSchemaMajorVersion}")
-                StatusPill(text = "SAF Ready")
-              }
-            }
-          }
-        }
-      }
-
-      item {
-        SectionHeader(title = strings.jsonImportChecklistTitle)
-      }
-
-      items(strings.jsonImportChecklistItems) { checklistItem ->
-        ObsidianCard(contentPadding = 12.dp) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.CheckCircle,
-              contentDescription = null,
-              tint = FAdminColors.SapphireAccent,
-              modifier = Modifier.size(20.dp),
-            )
-            Text(
-              text = checklistItem,
-              style = MaterialTheme.typography.bodyMedium,
-              color = FAdminColors.InkPrimary,
             )
           }
         }

@@ -310,17 +310,25 @@ class OfflineCurriculumRepository(
   ): Flow<CurriculumResourceState<LessonReaderData>> =
     combine(
       observeCurriculumHierarchy(),
-      curriculumDao.observeLessonContents(lessonId),
-      curriculumDao.observePracticalExercises(lessonId),
+      curriculumDao.observeAllLessonContentsForLesson(lessonId),
+      curriculumDao.observeAllPracticalExercisesForLesson(lessonId),
       learnerProgressDao.observeBookmarkForLesson(lessonId),
       learnerProgressDao.observeNotesForLesson(lessonId),
     ) { courses, contents, exercises, bookmark, notes ->
       ReaderIntermediate(courses, contents, exercises, bookmark != null, notes)
-    }.combine(observeAssessmentBundleSnapshot()) { raw, assessmentBundle ->
+    }.combine(
+      combine(
+        observeAssessmentBundleSnapshot(),
+        curriculumDao.observeLessonById(lessonId),
+        learnerProgressDao.observeLessonProgressById(lessonId),
+      ) { bundle, rawLesson, rawProgress ->
+        Triple(bundle, rawLesson, rawProgress)
+      }
+    ) { raw, (assessmentBundle, rawLesson, rawProgress) ->
       val found = findLessonLocation(raw.courses, lessonId)
-      if (found == null) {
-        CurriculumResourceState.Missing(lessonId)
-      } else {
+      if (found != null) {
+        val activeContents = raw.contents.filter { it.isActive && !it.isDeprecated }
+        val activeExercises = raw.exercises.filter { it.isActive && !it.isDeprecated }
         val linkedAssessments = resolveLinkedAssessments(raw.courses, assessmentBundle) { assessment, type ->
           type == AssessmentType.LESSON_ASSESSMENT && assessment.lessonId == lessonId
         }
@@ -331,15 +339,59 @@ class OfflineCurriculumRepository(
             module = found.module,
             chapter = found.chapter,
             lessonNode = found.lessonNode,
-            contents = raw.contents,
-            practicalExercises = raw.exercises,
+            contents = activeContents,
+            practicalExercises = activeExercises,
             isBookmarked = raw.isBookmarked,
             notes = raw.notes,
             previousLesson = found.previousLesson,
             nextLesson = found.nextLesson,
             assessments = linkedAssessments,
+            isDeprecatedArchive = false,
           )
         )
+      } else if (
+        rawLesson != null &&
+        (rawProgress != null || raw.isBookmarked || raw.notes.isNotEmpty())
+      ) {
+        val archivedChapter = curriculumDao.getChapterByIdOnce(rawLesson.chapterId)
+        val archivedModule = archivedChapter?.let { curriculumDao.getModuleByIdOnce(it.moduleId) }
+        val archivedLevel = archivedModule?.let { curriculumDao.getLevelByIdOnce(it.levelId) }
+        val archivedCourse = archivedLevel?.let { curriculumDao.getCourseByIdOnce(it.courseId) }
+        if (archivedChapter != null && archivedModule != null && archivedLevel != null && archivedCourse != null) {
+          val archivedObjectives = curriculumDao.getAllObjectivesForLessonIncludingDeprecatedOnce(lessonId)
+          val resolvedStatus = com.example.data.curriculum.LessonProgressStatus.fromStoredProgress(rawProgress)
+            ?: com.example.data.curriculum.LessonProgressStatus.AVAILABLE
+          val archivedNode = LessonNode(
+            lesson = rawLesson,
+            courseId = archivedCourse.courseId,
+            levelId = archivedLevel.levelId,
+            moduleId = archivedModule.moduleId,
+            status = resolvedStatus,
+            progress = rawProgress,
+            objectives = archivedObjectives,
+          )
+          CurriculumResourceState.Success(
+            LessonReaderData(
+              course = archivedCourse,
+              level = archivedLevel,
+              module = archivedModule,
+              chapter = archivedChapter,
+              lessonNode = archivedNode,
+              contents = raw.contents,
+              practicalExercises = raw.exercises,
+              isBookmarked = raw.isBookmarked,
+              notes = raw.notes,
+              previousLesson = null,
+              nextLesson = null,
+              assessments = emptyList(),
+              isDeprecatedArchive = true,
+            )
+          )
+        } else {
+          CurriculumResourceState.Missing(lessonId)
+        }
+      } else {
+        CurriculumResourceState.Missing(lessonId)
       }
     }
       .onStart { emit(CurriculumResourceState.Loading) }

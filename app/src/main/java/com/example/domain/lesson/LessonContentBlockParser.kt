@@ -113,7 +113,8 @@ object LessonContentBlockParser {
 
   fun hasValidReadableContentEntities(entities: List<LessonContentEntity>): Boolean {
     if (entities.isEmpty()) return false
-    return hasValidReadableContent(parseBlocks(entities, AppLanguage.ENGLISH))
+    return hasValidReadableContent(parseBlocks(entities, AppLanguage.ENGLISH)) ||
+      hasValidReadableContent(parseBlocks(entities, AppLanguage.PERSIAN))
   }
 
   fun parseChecklistItems(checklistJson: String): List<String> {

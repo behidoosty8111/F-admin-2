@@ -67,6 +67,7 @@ fun FAdminAppRoot(
   val sessionState by sessionViewModel.uiState.collectAsStateWithLifecycle()
   val workspaceState by workspaceViewModel.uiState.collectAsStateWithLifecycle()
   val assessmentActionState by workspaceViewModel.assessmentActionState.collectAsStateWithLifecycle()
+  val jsonImportState by workspaceViewModel.jsonImportState.collectAsStateWithLifecycle()
 
   if (sessionState.isLoading) {
     Box(
@@ -382,6 +383,15 @@ fun FAdminAppRoot(
           onAcknowledgeSaved = workspaceViewModel::acknowledgeDailyPlanSaved,
           onSaveDailyTarget = workspaceViewModel::saveTodayTarget,
           onBack = { navController.popBackStack() },
+          hasInstalledContent = workspaceState.curriculumCourses.isNotEmpty(),
+          nextLessonId = workspaceState.dashboardMetrics.continueLessonId,
+          nextLessonTitle = workspaceState.dashboardMetrics.continueLessonTitle,
+          nextLessonTitleFa = workspaceState.dashboardMetrics.continueLessonTitleFa,
+          streakDays = workspaceState.dashboardMetrics.streakDays,
+          onOpenLesson = { lessonId ->
+            navController.navigate(FAdminRoute.LessonReader(lessonId = lessonId))
+          },
+          onOpenCourses = { navController.navigate(FAdminRoute.Courses) },
         )
       }
 
@@ -489,6 +499,7 @@ fun FAdminAppRoot(
             val popped = navController.popBackStack(FAdminRoute.Assessments, inclusive = false)
             if (!popped) {
               navController.navigate(FAdminRoute.Assessments) {
+                popUpTo<FAdminRoute.Dashboard> { inclusive = false }
                 launchSingleTop = true
               }
             }
@@ -522,6 +533,9 @@ fun FAdminAppRoot(
                 attemptId = attemptId,
               )
             )
+          },
+          onOpenLesson = { lessonId ->
+            navController.navigate(FAdminRoute.LessonReader(lessonId = lessonId))
           },
           onBack = { navController.popBackStack() },
         )
@@ -574,6 +588,30 @@ fun FAdminAppRoot(
       composable<FAdminRoute.JsonImport> {
         JsonImportScreen(
           readiness = workspaceState.contentReadiness,
+          importState = jsonImportState,
+          onSelectFileUri = workspaceViewModel::onJsonFileSelected,
+          onRequestConfirmImport = workspaceViewModel::requestConfirmJsonImport,
+          onDismissConfirmDialog = workspaceViewModel::dismissConfirmJsonImport,
+          onConfirmImport = workspaceViewModel::confirmAndImportSelectedPackage,
+          onResetImport = workspaceViewModel::resetJsonImportFlow,
+          onInspectCourses = {
+            navController.navigate(FAdminRoute.Courses) {
+              popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+              }
+              launchSingleTop = true
+              restoreState = true
+            }
+          },
+          onInspectLearningPath = {
+            navController.navigate(FAdminRoute.LearningPath) {
+              popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+              }
+              launchSingleTop = true
+              restoreState = true
+            }
+          },
           onBack = { navController.popBackStack() },
         )
       }

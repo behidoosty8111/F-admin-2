@@ -82,9 +82,17 @@ fun DailyLearningScreen(
   onAcknowledgeSaved: () -> Unit,
   onSaveDailyTarget: (minutes: Int, lessons: Int) -> Unit,
   onBack: () -> Unit,
+  hasInstalledContent: Boolean = false,
+  nextLessonId: String? = null,
+  nextLessonTitle: String? = null,
+  nextLessonTitleFa: String? = null,
+  streakDays: Int = 0,
+  onOpenLesson: (String) -> Unit = {},
+  onOpenCourses: () -> Unit = {},
 ) {
   val strings = LocalFAdminStrings.current
   val spacing = LocalFAdminSpacing.current
+  val lang = LocalAppLanguage.current
   val snackbarHostState = remember { SnackbarHostState() }
 
   var targetMinutes by remember(todayPlan?.planId, defaultDailyTargetMinutes) {
@@ -184,12 +192,110 @@ fun DailyLearningScreen(
         }
       }
 
-      item {
-        FAdminEmptyState(
-          title = strings.dailyActivitiesEmptyTitle,
-          description = strings.dailyActivitiesEmptyBody,
-          icon = Icons.Outlined.CalendarToday,
-        )
+      if (todayPlan != null || hasInstalledContent) {
+        val doneMinutes = todayPlan?.completedMinutes ?: 0
+        val goalMinutes = todayPlan?.targetMinutes ?: defaultDailyTargetMinutes
+        val doneLessons = todayPlan?.completedLessons ?: 0
+        val goalLessons = todayPlan?.targetLessons ?: 1
+        val minuteRatio = if (goalMinutes > 0) (doneMinutes.toFloat() / goalMinutes.toFloat()).coerceIn(0f, 1f) else 0f
+        val effectiveStreak = maxOf(streakDays, todayPlan?.streakDays ?: 0)
+
+        item {
+          ObsidianCard(
+            modifier = Modifier.testTag("daily_today_progress_card"),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = strings.dailyTodaySummaryTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = FAdminColors.InkPrimary,
+              )
+              StatusPill(text = strings.dashboardStreakDaysFormat(effectiveStreak))
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = strings.dashboardDailyMinutesFormat(doneMinutes, goalMinutes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = FAdminColors.InkSecondary,
+              )
+              StatusPill(text = "${(minuteRatio * 100).toInt()}%")
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+              progress = { minuteRatio },
+              modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp),
+              color = FAdminColors.SapphireAccent,
+              trackColor = FAdminColors.CharcoalHigh,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+              text = strings.dashboardTodayActiveBody(doneLessons, goalLessons),
+              style = MaterialTheme.typography.bodySmall,
+              color = FAdminColors.InkSecondary,
+            )
+            if (hasInstalledContent) {
+              Spacer(modifier = Modifier.height(12.dp))
+              if (nextLessonId != null) {
+                val resolvedTitle = localizedText(
+                  lang = lang,
+                  primary = nextLessonTitle ?: nextLessonId,
+                  persian = nextLessonTitleFa.orEmpty(),
+                )
+                Text(
+                  text = resolvedTitle,
+                  style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
+                  color = FAdminColors.SapphireAccent,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                PrimarySapphireButton(
+                  text = strings.dailyOpenNextLessonAction,
+                  onClick = { onOpenLesson(nextLessonId) },
+                  modifier = Modifier.fillMaxWidth(),
+                  testTag = "daily_next_lesson_btn",
+                )
+              } else {
+                Text(
+                  text = strings.dailyCurriculumReadyBody,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = FAdminColors.InkMuted,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                PrimarySapphireButton(
+                  text = strings.dailyOpenCoursesAction,
+                  onClick = onOpenCourses,
+                  modifier = Modifier.fillMaxWidth(),
+                  testTag = "daily_open_courses_btn",
+                )
+              }
+            } else {
+              Spacer(modifier = Modifier.height(8.dp))
+              Text(
+                text = strings.dailyActivitiesEmptyBody,
+                style = MaterialTheme.typography.bodySmall,
+                color = FAdminColors.InkMuted,
+              )
+            }
+          }
+        }
+      } else {
+        item {
+          FAdminEmptyState(
+            title = strings.dailyActivitiesEmptyTitle,
+            description = strings.dailyActivitiesEmptyBody,
+            icon = Icons.Outlined.CalendarToday,
+          )
+        }
       }
     }
   }
@@ -256,7 +362,9 @@ fun AssessmentsScreen(
       }
 
       LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+          .fillMaxSize()
+          .testTag("assessments_list"),
         contentPadding = PaddingValues(spacing.screenPadding),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
       ) {
@@ -579,6 +687,7 @@ fun LearningProgressScreen(
 fun LearningHistoryScreen(
   history: List<LearningHistoryItem>,
   onOpenAttemptResult: (assessmentId: String, attemptId: Long) -> Unit = { _, _ -> },
+  onOpenLesson: (lessonId: String) -> Unit = {},
   onBack: () -> Unit,
 ) {
   val strings = LocalFAdminStrings.current
@@ -638,14 +747,16 @@ fun LearningHistoryScreen(
               if (attNum != null) "$attNum · ${entry.detail}" else entry.detail
             }
           }
-          val clickAction: (() -> Unit)? = if (
-            entry.kind == HistoryItemKind.ASSESSMENT_ATTEMPT &&
-            entry.assessmentId != null &&
-            entry.attemptId != null
-          ) {
-            { onOpenAttemptResult(entry.assessmentId, entry.attemptId) }
-          } else {
-            null
+          val clickAction: (() -> Unit)? = when (entry.kind) {
+            HistoryItemKind.ASSESSMENT_ATTEMPT -> {
+              if (entry.assessmentId != null && entry.attemptId != null) {
+                { onOpenAttemptResult(entry.assessmentId, entry.attemptId) }
+              } else null
+            }
+            HistoryItemKind.LESSON_PROGRESS -> {
+              entry.lessonId?.let { targetId -> { onOpenLesson(targetId) } }
+            }
+            HistoryItemKind.DAILY_PLAN -> null
           }
           ObsidianCard(
             onClick = clickAction,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.RateReview
@@ -358,7 +358,7 @@ fun LearningPathScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                   ) {
-                    StatusPill(text = "L${level.levelNumber}")
+                    StatusPill(text = strings.levelBadgeFormat(level.levelNumber))
                     LessonStatusBadge(status = levelNode.summary.status)
                   }
                   Spacer(modifier = Modifier.height(6.dp))
@@ -655,7 +655,7 @@ fun CoursesScreen(
           FAdminEmptyState(
             title = strings.coursesEmptyTitle,
             description = strings.coursesEmptyBody,
-            icon = Icons.Outlined.MenuBook,
+            icon = Icons.AutoMirrored.Outlined.MenuBook,
             showVaultArtwork = true,
             actionLabel = strings.learningPathGoToImport,
             onAction = onOpenContentManagement,

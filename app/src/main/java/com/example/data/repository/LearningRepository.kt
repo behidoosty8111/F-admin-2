@@ -8,6 +8,7 @@ import com.example.data.local.db.dao.CurriculumDao
 import com.example.data.local.db.dao.LearnerProgressDao
 import com.example.data.local.db.entity.AssessmentAttemptEntity
 import com.example.data.local.db.entity.AssessmentEntity
+import com.example.data.local.db.entity.ChapterEntity
 import com.example.data.local.db.entity.ChapterProgressEntity
 import com.example.data.local.db.entity.CourseEntity
 import com.example.data.local.db.entity.CourseLevelEntity
@@ -17,6 +18,7 @@ import com.example.data.local.db.entity.LessonNoteEntity
 import com.example.data.local.db.entity.LessonProgressEntity
 import com.example.data.local.db.entity.LevelProgressEntity
 import com.example.data.local.db.entity.LocalLearnerConfigEntity
+import com.example.data.local.db.entity.ModuleEntity
 import com.example.data.local.db.entity.ModuleProgressEntity
 import com.example.data.local.db.entity.ReminderEntity
 import com.example.domain.lesson.LessonContentBlockParser
@@ -42,10 +44,13 @@ data class LearnerDashboardMetrics(
   val streakDays: Int = 0,
   val todayCompletedMinutes: Int = 0,
   val todayTargetMinutes: Int = DEFAULT_DAILY_TARGET_MINUTES,
+  val todayCompletedLessons: Int = 0,
+  val todayTargetLessons: Int = 1,
   val continueLessonId: String? = null,
   val continueLessonTitle: String? = null,
   val continueLessonTitleFa: String? = null,
   val continueLessonPercent: Int = 0,
+  val continueLessonStatus: LessonProgressStatus? = null,
   val recentAttempts: List<AssessmentAttemptEntity> = emptyList(),
   val recentAttemptSummaries: List<RecentAssessmentAttemptSummary> = emptyList(),
   val upcomingReminders: List<ReminderEntity> = emptyList(),
@@ -65,6 +70,7 @@ data class BookmarkedLessonItem(
   val completionPercent: Int,
   val status: LessonProgressStatus,
   val bookmarkedAt: Long,
+  val isDeprecated: Boolean = false,
 )
 
 data class LearningHistoryItem(
@@ -74,6 +80,7 @@ data class LearningHistoryItem(
   val detail: String,
   val timestampMillis: Long,
   val titleFa: String = "",
+  val lessonId: String? = null,
   val lessonStatus: LessonProgressStatus? = null,
   val progressPercent: Int? = null,
   val epochDay: Long? = null,
@@ -84,6 +91,7 @@ data class LearningHistoryItem(
   val attemptNumber: Int? = null,
   val scorePercent: Int? = null,
   val assessmentPassed: Boolean? = null,
+  val isDeprecated: Boolean = false,
 )
 
 enum class HistoryItemKind {
@@ -161,18 +169,19 @@ class LearningRepository(
   fun observeBookmarkedLessons(): Flow<List<BookmarkedLessonItem>> {
     return combine(
       learnerProgressDao.observeAllBookmarks(),
-      curriculumDao.observeAllActiveLessons(),
-      curriculumDao.observeAllActiveChapters(),
+      curriculumDao.observeAllLessonsIncludingDeprecated(),
+      curriculumDao.observeAllChaptersIncludingDeprecated(),
       learnerProgressDao.observeLessonProgress(),
-    ) { bookmarks, activeLessons, activeChapters, lessonProgress ->
-      val lessonsById = activeLessons.associateBy { it.lessonId }
-      val chaptersById = activeChapters.associateBy { it.chapterId }
+    ) { bookmarks, allLessons, allChapters, lessonProgress ->
+      val lessonsById = allLessons.associateBy { it.lessonId }
+      val chaptersById = allChapters.associateBy { it.chapterId }
       val progressByLessonId = lessonProgress.associateBy { it.lessonId }
       bookmarks.mapNotNull { bookmark ->
         val lesson = lessonsById[bookmark.lessonId] ?: return@mapNotNull null
         val chapter = chaptersById[lesson.chapterId]
         val prog = progressByLessonId[lesson.lessonId]
         val status = LessonProgressStatus.fromStoredProgress(prog) ?: LessonProgressStatus.AVAILABLE
+        val archived = lesson.isDeprecated || !lesson.isActive || (chapter != null && (chapter.isDeprecated || !chapter.isActive))
         BookmarkedLessonItem(
           lessonId = lesson.lessonId,
           title = lesson.title,
@@ -182,6 +191,7 @@ class LearningRepository(
           completionPercent = if (LessonProgressStatus.isValidCompletionRecord(prog)) 100 else (prog?.completionPercent ?: 0),
           status = status,
           bookmarkedAt = bookmark.createdAt,
+          isDeprecated = archived,
         )
       }
     }
@@ -203,8 +213,14 @@ class LearningRepository(
         localConfig = localConfig,
         activeLessons = activeLessons,
       )
-    }.combine(curriculumDao.observeAllAssessments()) { snapshot, assessments ->
+    }.combine(curriculumDao.observeAllAssessmentsIncludingDeprecated()) { snapshot, assessments ->
       snapshot.copy(assessments = assessments)
+    }.combine(curriculumDao.observeAllActiveModules()) { snapshot, modules ->
+      snapshot.copy(activeModules = modules)
+    }.combine(curriculumDao.observeAllActiveChapters()) { snapshot, chapters ->
+      snapshot.copy(activeChapters = chapters)
+    }.combine(learnerProgressDao.observeLevelProgress()) { snapshot, levelProgress ->
+      snapshot.copy(levelProgress = levelProgress)
     }
 
     return combine(
@@ -222,28 +238,80 @@ class LearningRepository(
         attempts = attempts,
       )
     }.combine(localDataFlow) { snapshot, localData ->
+      val hierarchy = if (snapshot.courses.isNotEmpty()) {
+        CurriculumHierarchyEngine.buildHierarchy(
+          courses = snapshot.courses,
+          levels = snapshot.levels,
+          modules = localData.activeModules,
+          chapters = localData.activeChapters,
+          lessons = localData.activeLessons,
+          objectives = emptyList(),
+          lessonProgress = snapshot.lessonProgress,
+          levelProgress = localData.levelProgress,
+        )
+      } else {
+        emptyList()
+      }
+
+      val activeLessonIdSet = localData.activeLessons.mapTo(HashSet()) { it.lessonId }
       val completedLessons = snapshot.lessonProgress.count {
         LessonProgressStatus.isValidCompletionRecord(it)
       }
+      val activeCompletedLessons = snapshot.lessonProgress.count {
+        it.lessonId in activeLessonIdSet && LessonProgressStatus.isValidCompletionRecord(it)
+      }
       val overallPercent = if (snapshot.totalLessons > 0) {
-        ((completedLessons * 100f) / snapshot.totalLessons).toInt().coerceIn(0, 100)
+        ((activeCompletedLessons * 100f) / snapshot.totalLessons).toInt().coerceIn(0, 100)
       } else {
         0
       }
       val configuredLevelId = localData.localConfig?.currentLevelId
       val resolvedLevel = configuredLevelId?.let { id ->
         snapshot.levels.firstOrNull { it.levelId == id }
-      }
+      } ?: hierarchy.firstOrNull()?.levels?.lastOrNull { it.isUnlocked }?.level
       val resolvedLevelTitle = resolvedLevel?.title
       val resolvedLevelTitleFa = resolvedLevel?.titleFa
       val defaultTargetMinutes =
         localData.localConfig?.dailyTargetMinutes ?: LearnerDashboardMetrics.DEFAULT_DAILY_TARGET_MINUTES
-      val activeStreak = localData.todayPlan?.streakDays ?: localData.allPlans.firstOrNull()?.streakDays ?: 0
-      val continueProgress = snapshot.lessonProgress
-        .firstOrNull { it.status == LessonProgressStatus.IN_PROGRESS.storageKey }
-      val continueLessonEntity = continueProgress?.let { prog ->
-        localData.activeLessons.firstOrNull { it.lessonId == prog.lessonId }
+      val activeStreak = when {
+        localData.todayPlan != null && localData.todayPlan.streakDays > 0 -> localData.todayPlan.streakDays
+        else -> localData.allPlans
+          .firstOrNull { it.dateEpochDay == todayDay - 1L && (it.completedLessons > 0 || it.completedMinutes > 0) }
+          ?.streakDays ?: 0
       }
+
+      val activeLessonsById = localData.activeLessons.associateBy { it.lessonId }
+      val inProgressRecord = snapshot.lessonProgress
+        .firstOrNull {
+          (it.status == LessonProgressStatus.IN_PROGRESS.storageKey ||
+            it.status == LessonProgressStatus.REVIEW_REQUIRED.storageKey) &&
+            activeLessonsById.containsKey(it.lessonId)
+        }
+      val continueLessonNode = if (inProgressRecord == null) {
+        hierarchy
+          .asSequence()
+          .flatMap { it.levels.asSequence() }
+          .flatMap { it.modules.asSequence() }
+          .flatMap { it.chapters.asSequence() }
+          .flatMap { it.lessons.asSequence() }
+          .firstOrNull {
+            it.status == LessonProgressStatus.AVAILABLE ||
+              it.status == LessonProgressStatus.IN_PROGRESS ||
+              it.status == LessonProgressStatus.REVIEW_REQUIRED
+          }
+      } else {
+        null
+      }
+
+      val resolvedContinueLessonId = inProgressRecord?.lessonId ?: continueLessonNode?.lesson?.lessonId
+      val resolvedContinueEntity = inProgressRecord?.let { activeLessonsById[it.lessonId] }
+        ?: continueLessonNode?.lesson
+      val resolvedContinuePercent = inProgressRecord?.completionPercent
+        ?: continueLessonNode?.progress?.completionPercent
+        ?: 0
+      val resolvedContinueStatus = inProgressRecord?.let { LessonProgressStatus.fromStoredProgress(it) }
+        ?: continueLessonNode?.status
+
       val assessmentsById = localData.assessments.associateBy { it.assessmentId }
       val recentAttempts = snapshot.attempts.take(3)
       val recentAttemptSummaries = recentAttempts.map { attempt ->
@@ -266,10 +334,13 @@ class LearningRepository(
         streakDays = activeStreak,
         todayCompletedMinutes = localData.todayPlan?.completedMinutes ?: 0,
         todayTargetMinutes = localData.todayPlan?.targetMinutes ?: defaultTargetMinutes,
-        continueLessonId = continueProgress?.lessonId,
-        continueLessonTitle = continueLessonEntity?.title,
-        continueLessonTitleFa = continueLessonEntity?.titleFa,
-        continueLessonPercent = continueProgress?.completionPercent ?: 0,
+        todayCompletedLessons = localData.todayPlan?.completedLessons ?: 0,
+        todayTargetLessons = localData.todayPlan?.targetLessons ?: 1,
+        continueLessonId = resolvedContinueLessonId,
+        continueLessonTitle = resolvedContinueEntity?.title,
+        continueLessonTitleFa = resolvedContinueEntity?.titleFa,
+        continueLessonPercent = resolvedContinuePercent,
+        continueLessonStatus = resolvedContinueStatus,
         recentAttempts = recentAttempts,
         recentAttemptSummaries = recentAttemptSummaries,
         upcomingReminders = localData.reminders.filter { it.isEnabled }.take(3),
@@ -283,11 +354,11 @@ class LearningRepository(
       learnerProgressDao.observeLessonProgress(),
       learnerProgressDao.observeAssessmentAttempts(),
       learnerProgressDao.observeDailyPlans(),
-      curriculumDao.observeAllActiveLessons(),
-      curriculumDao.observeAllAssessments(),
-    ) { lessons, attempts, plans, activeLessons, assessments ->
-      val lessonTitles = activeLessons.associateBy { it.lessonId }
-      val assessmentsById = assessments.associateBy { it.assessmentId }
+      curriculumDao.observeAllLessonsIncludingDeprecated(),
+      curriculumDao.observeAllAssessmentsIncludingDeprecated(),
+    ) { lessons, attempts, plans, allLessons, allAssessments ->
+      val lessonTitles = allLessons.associateBy { it.lessonId }
+      val assessmentsById = allAssessments.associateBy { it.assessmentId }
       val items = mutableListOf<LearningHistoryItem>()
       lessons.forEach { progress ->
         val lessonEntity = lessonTitles[progress.lessonId]
@@ -301,8 +372,10 @@ class LearningRepository(
           titleFa = resolvedTitleFa,
           detail = "${progress.status} (${progress.completionPercent}%)",
           timestampMillis = progress.completedAt ?: progress.lastAccessedAt,
+          lessonId = progress.lessonId,
           lessonStatus = resolvedStatus,
           progressPercent = progress.completionPercent,
+          isDeprecated = lessonEntity?.let { it.isDeprecated || !it.isActive } ?: false,
         )
       }
       attempts.forEach { attempt ->
@@ -319,6 +392,7 @@ class LearningRepository(
           attemptNumber = attempt.attemptNumber,
           scorePercent = attempt.scorePercent,
           assessmentPassed = attempt.passed,
+          isDeprecated = assessmentEntity?.let { it.isDeprecated || !it.isActive } ?: false,
         )
       }
       plans.filter { it.completedMinutes > 0 || it.completedLessons > 0 }.forEach { plan ->
@@ -560,7 +634,7 @@ class LearningRepository(
 
   suspend fun setBookmarked(lessonId: String, bookmarked: Boolean) {
     val lesson = curriculumDao.getLessonByIdOnce(lessonId) ?: return
-    if (!lesson.isActive) return
+    if (bookmarked && (!lesson.isActive || lesson.isDeprecated)) return
     if (bookmarked) {
       learnerProgressDao.upsertBookmark(
         LessonBookmarkEntity(
@@ -904,6 +978,9 @@ class LearningRepository(
     val localConfig: LocalLearnerConfigEntity?,
     val activeLessons: List<com.example.data.local.db.entity.LessonEntity>,
     val assessments: List<AssessmentEntity> = emptyList(),
+    val activeModules: List<ModuleEntity> = emptyList(),
+    val activeChapters: List<ChapterEntity> = emptyList(),
+    val levelProgress: List<LevelProgressEntity> = emptyList(),
   )
 
   internal fun createDefaultAssessmentRepository(): AssessmentRepository =

@@ -450,49 +450,101 @@ class AssessmentRepository(
     return combine(
       learnerProgressDao.observeAttemptById(attemptId),
       observeAssessmentCatalog(),
-      curriculumDao.observeAllQuestions(),
-      curriculumDao.observeAllAnswerOptions(),
-    ) { attempt, catalog, allQuestions, allOptions ->
+      curriculumDao.observeAllAssessmentsIncludingDeprecated(),
+      curriculumDao.observeAllQuestionsIncludingDeprecated(),
+      curriculumDao.observeAllAnswerOptionsIncludingDeprecated(),
+    ) { attempt, catalog, allAssessments, allQuestions, allOptions ->
       if (attempt == null) {
         return@combine AssessmentAttemptDetailState.Missing(attemptId)
       }
       val catalogItem = catalog.firstOrNull { it.assessment.assessmentId == attempt.assessmentId }
       val assessment = catalogItem?.assessment
-      val assessmentQuestions = allQuestions
-        .filter { it.assessmentId == attempt.assessmentId }
-        .sortedWith(compareBy({ it.sortOrder }, { it.questionId }))
-      val optionsByQuestion = allOptions.groupBy { it.questionId }
-
-      val recordedOrder = AssessmentJsonCodec.decodeQuestionOrder(attempt.questionOrderJson)
-      val orderedQuestions = if (recordedOrder.isNotEmpty()) {
-        val byId = assessmentQuestions.associateBy { it.questionId }
-        val fromOrder = recordedOrder.mapNotNull { byId[it] }
-        val remaining = assessmentQuestions.filter { it.questionId !in recordedOrder.toSet() }
-        fromOrder + remaining
-      } else {
-        assessmentQuestions
-      }
+        ?: allAssessments.firstOrNull { it.assessmentId == attempt.assessmentId }
 
       val selectedAnswers = AssessmentJsonCodec.decodeSelectedAnswers(attempt.selectedAnswersJson)
-      val reviews = orderedQuestions.mapIndexed { index, question ->
-        val qOptions = optionsByQuestion[question.questionId].orEmpty()
-          .sortedWith(compareBy({ it.sortOrder }, { it.optionId }))
-        val correctOptionId = qOptions.firstOrNull { it.isCorrect }?.optionId
-        val selectedOptionId = selectedAnswers[question.questionId]?.takeIf { sel ->
-          qOptions.any { it.optionId == sel }
+      val immutableSnapshots = AssessmentJsonCodec.decodeQuestionSnapshots(attempt.questionSnapshotsJson)
+
+      val reviews = if (immutableSnapshots.isNotEmpty()) {
+        immutableSnapshots.mapIndexed { index, snap ->
+          val syntheticQuestion = QuestionEntity(
+            questionId = snap.questionId,
+            assessmentId = attempt.assessmentId,
+            prompt = snap.prompt,
+            promptFa = snap.promptFa,
+            scenarioText = snap.scenarioText,
+            scenarioTextFa = snap.scenarioTextFa,
+            questionType = snap.questionType,
+            difficulty = snap.difficulty,
+            explanation = snap.explanation,
+            explanationFa = snap.explanationFa,
+            points = snap.points,
+            sortOrder = snap.sortOrder,
+          )
+          val syntheticOptions = snap.options
+            .sortedWith(compareBy({ it.sortOrder }, { it.optionId }))
+            .map { opt ->
+              AnswerOptionEntity(
+                optionId = opt.optionId,
+                questionId = snap.questionId,
+                label = opt.label,
+                labelFa = opt.labelFa,
+                isCorrect = opt.isCorrect,
+                sortOrder = opt.sortOrder,
+              )
+            }
+          val correctOptionId = syntheticOptions.firstOrNull { it.isCorrect }?.optionId
+          val selectedOptionId = selectedAnswers[snap.questionId]?.takeIf { sel ->
+            syntheticOptions.any { it.optionId == sel }
+          }
+          val isUnanswered = selectedOptionId == null
+          val isCorrect = !isUnanswered && selectedOptionId == correctOptionId
+          AttemptQuestionReviewItem(
+            index = index,
+            question = syntheticQuestion,
+            difficulty = QuestionDifficulty.fromStorageKey(snap.difficulty),
+            options = syntheticOptions,
+            selectedOptionId = selectedOptionId,
+            correctOptionId = correctOptionId,
+            isCorrect = isCorrect,
+            isUnanswered = isUnanswered,
+          )
         }
-        val isUnanswered = selectedOptionId == null
-        val isCorrect = !isUnanswered && selectedOptionId == correctOptionId
-        AttemptQuestionReviewItem(
-          index = index,
-          question = question,
-          difficulty = QuestionDifficulty.fromStorageKey(question.difficulty),
-          options = qOptions,
-          selectedOptionId = selectedOptionId,
-          correctOptionId = correctOptionId,
-          isCorrect = isCorrect,
-          isUnanswered = isUnanswered,
-        )
+      } else {
+        val assessmentQuestions = allQuestions
+          .filter { it.assessmentId == attempt.assessmentId }
+          .sortedWith(compareBy({ it.sortOrder }, { it.questionId }))
+        val optionsByQuestion = allOptions.groupBy { it.questionId }
+
+        val recordedOrder = AssessmentJsonCodec.decodeQuestionOrder(attempt.questionOrderJson)
+        val orderedQuestions = if (recordedOrder.isNotEmpty()) {
+          val byId = assessmentQuestions.associateBy { it.questionId }
+          val fromOrder = recordedOrder.mapNotNull { byId[it] }
+          val remaining = assessmentQuestions.filter { it.questionId !in recordedOrder.toSet() }
+          fromOrder + remaining
+        } else {
+          assessmentQuestions
+        }
+
+        orderedQuestions.mapIndexed { index, question ->
+          val qOptions = optionsByQuestion[question.questionId].orEmpty()
+            .sortedWith(compareBy({ it.sortOrder }, { it.optionId }))
+          val correctOptionId = qOptions.firstOrNull { it.isCorrect }?.optionId
+          val selectedOptionId = selectedAnswers[question.questionId]?.takeIf { sel ->
+            qOptions.any { it.optionId == sel }
+          }
+          val isUnanswered = selectedOptionId == null
+          val isCorrect = !isUnanswered && selectedOptionId == correctOptionId
+          AttemptQuestionReviewItem(
+            index = index,
+            question = question,
+            difficulty = QuestionDifficulty.fromStorageKey(question.difficulty),
+            options = qOptions,
+            selectedOptionId = selectedOptionId,
+            correctOptionId = correctOptionId,
+            isCorrect = isCorrect,
+            isUnanswered = isUnanswered,
+          )
+        }
       }
 
       val decodedBreakdown = AssessmentJsonCodec.decodeDifficultyBreakdown(attempt.difficultyBreakdownJson)
@@ -519,8 +571,11 @@ class AssessmentRepository(
           feedbackMode = AssessmentFeedbackMode.fromStorageKey(attempt.feedbackMode) ?: catalogItem?.feedbackMode,
           difficultyBreakdown = resolvedBreakdown,
           questionReviews = reviews,
-          isAssessmentLocked = catalogItem?.isLocked ?: false,
-          canRetake = catalogItem != null && !catalogItem.isLocked && catalogItem.validation.isValid,
+          isAssessmentLocked = catalogItem?.isLocked ?: (assessment?.isDeprecated == true),
+          canRetake = catalogItem != null &&
+            !catalogItem.isLocked &&
+            !catalogItem.assessment.isDeprecated &&
+            catalogItem.validation.isValid,
         )
       )
     }
@@ -767,6 +822,10 @@ class AssessmentRepository(
       val maxExistingAttemptNum = learnerProgressDao.getMaxAttemptNumberOnce(assessmentId) ?: 0
       val attemptNumber = maxOf(maxExistingAttemptNum + 1, session.attemptNumber)
 
+      val questionSnapshotsJson = AssessmentJsonCodec.encodeQuestionSnapshots(
+        AssessmentJsonCodec.buildQuestionSnapshotsFromValidated(orderedQuestions)
+      )
+
       val insertedId = learnerProgressDao.insertAssessmentAttempt(
         AssessmentAttemptEntity(
           assessmentId = assessmentId,
@@ -788,6 +847,7 @@ class AssessmentRepository(
           startedAt = session.startedAt,
           completedAt = completedAt,
           submissionKey = effectiveKey,
+          questionSnapshotsJson = questionSnapshotsJson,
         )
       )
 

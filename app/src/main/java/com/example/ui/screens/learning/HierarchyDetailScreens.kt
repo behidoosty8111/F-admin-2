@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -115,7 +115,7 @@ fun LevelDetailsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                StatusPill(text = "L${level.levelNumber}")
+                StatusPill(text = strings.levelBadgeFormat(level.levelNumber))
                 LessonStatusBadge(status = levelNode.summary.status)
               }
               Spacer(modifier = Modifier.height(8.dp))
@@ -328,7 +328,7 @@ fun ModuleDetailsScreen(
               FAdminEmptyState(
                 title = strings.curriculumChaptersSectionTitle,
                 description = strings.curriculumNoChildrenBody,
-                icon = Icons.Outlined.MenuBook,
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
               )
             }
           } else {
@@ -423,7 +423,7 @@ fun ChapterDetailsScreen(
             FAdminEmptyState(
               title = strings.hierarchyMissingTitle,
               description = strings.hierarchyMissingBody,
-              icon = Icons.Outlined.MenuBook,
+              icon = Icons.AutoMirrored.Outlined.MenuBook,
               actionLabel = strings.learningPathGoToImport,
               onAction = onOpenContentManagement,
             )
@@ -493,7 +493,7 @@ fun ChapterDetailsScreen(
               FAdminEmptyState(
                 title = strings.curriculumLessonsSectionTitle,
                 description = strings.curriculumNoChildrenBody,
-                icon = Icons.Outlined.MenuBook,
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
               )
             }
           } else {
@@ -619,7 +619,7 @@ fun LessonOverviewScreen(
             FAdminEmptyState(
               title = strings.hierarchyMissingTitle,
               description = strings.hierarchyMissingBody,
-              icon = Icons.Outlined.MenuBook,
+              icon = Icons.AutoMirrored.Outlined.MenuBook,
               actionLabel = strings.learningPathGoToImport,
               onAction = onOpenContentManagement,
             )

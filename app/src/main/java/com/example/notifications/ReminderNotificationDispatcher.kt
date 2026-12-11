@@ -72,6 +72,7 @@ class ReminderNotificationDispatcher(private val context: Context) {
     defaultDailyTargetMinutes: Int = LearnerDashboardMetrics.DEFAULT_DAILY_TARGET_MINUTES,
     todayPlan: DailyLearningPlanEntity?,
     inProgressLesson: LessonProgressEntity?,
+    inProgressLessonTitle: String? = null,
   ): NotificationDispatchResult {
     if (!hasPostNotificationPermission()) {
       return NotificationDispatchResult.PermissionDenied
@@ -88,11 +89,7 @@ class ReminderNotificationDispatcher(private val context: Context) {
     val targetLessons = todayPlan?.targetLessons ?: 1
     val completedLessons = todayPlan?.completedLessons ?: 0
 
-    val contentTitle = if (language == AppLanguage.PERSIAN) {
-      "${reminder.title} · F ADMIN"
-    } else {
-      "${reminder.title} · F ADMIN"
-    }
+    val contentTitle = "${reminder.title} · F ADMIN"
 
     val activityLine = buildLearningActivitySummary(
       language = language,
@@ -101,6 +98,7 @@ class ReminderNotificationDispatcher(private val context: Context) {
       completedLessons = completedLessons,
       targetLessons = targetLessons,
       inProgressLesson = inProgressLesson,
+      inProgressLessonTitle = inProgressLessonTitle,
     )
 
     val primaryTapIntent = buildMainActivityPendingIntent(
@@ -158,20 +156,23 @@ class ReminderNotificationDispatcher(private val context: Context) {
     completedLessons: Int,
     targetLessons: Int,
     inProgressLesson: LessonProgressEntity?,
+    inProgressLessonTitle: String?,
   ): String {
+    val lessonLabel = inProgressLessonTitle?.trim()?.takeIf { it.isNotEmpty() }
+      ?: inProgressLesson?.lessonId
     return if (language == AppLanguage.PERSIAN) {
       val progressPart =
         "هدف امروز: $completedMinutes از $targetMinutes دقیقه · $completedLessons از $targetLessons درس."
-      if (inProgressLesson != null) {
-        "$progressPart ادامه درس: ${inProgressLesson.lessonId}"
+      if (inProgressLesson != null && lessonLabel != null) {
+        "$progressPart ادامه درس: $lessonLabel"
       } else {
         "$progressPart برای جلسه یادگیری مدیریت اینستاگرام آماده‌اید."
       }
     } else {
       val progressPart =
         "Today's goal: $completedMinutes/$targetMinutes min · $completedLessons/$targetLessons lessons."
-      if (inProgressLesson != null) {
-        "$progressPart Resume lesson: ${inProgressLesson.lessonId}"
+      if (inProgressLesson != null && lessonLabel != null) {
+        "$progressPart Resume lesson: $lessonLabel"
       } else {
         "$progressPart Ready for your Instagram management study session."
       }

@@ -46,8 +46,11 @@ interface FAdminStrings {
   val dashboardContinueTitle: String
   val dashboardContinueEmptyTitle: String
   val dashboardContinueEmptyBody: String
+  val dashboardContinueAllDoneTitle: String
+  val dashboardContinueAllDoneBody: String
   val dashboardTodayTitle: String
   val dashboardTodayEmptyBody: String
+  val dashboardTodayActiveBody: (completedLessons: Int, targetLessons: Int) -> String
   val dashboardAssessmentsTitle: String
   val dashboardAssessmentsEmptyBody: String
   val dashboardRemindersTitle: String
@@ -174,6 +177,9 @@ interface FAdminStrings {
   val historyDayLabel: (epochDay: Long) -> String
   val historyMinutesFormat: (done: Int, target: Int) -> String
 
+  // Curriculum extras
+  val levelBadgeFormat: (levelNumber: Int) -> String
+
   // Daily Learning
   val dailyLearningTitle: String
   val dailyLearningSubtitle: String
@@ -181,6 +187,11 @@ interface FAdminStrings {
   val dailyTargetLessonsLabel: String
   val dailySavePlanAction: String
   val dailyPlanSavedMessage: String
+  val dailyTodaySummaryTitle: String
+  val dailyCurriculumReadyTitle: String
+  val dailyCurriculumReadyBody: String
+  val dailyOpenNextLessonAction: String
+  val dailyOpenCoursesAction: String
   val dailyActivitiesEmptyTitle: String
   val dailyActivitiesEmptyBody: String
 
@@ -343,14 +354,71 @@ interface FAdminStrings {
   val contentImportHistoryTitle: String
   val contentImportHistoryEmpty: String
   val contentOpenJsonImportAction: String
+  val contentPackageVersionBadge: (versionCode: Int) -> String
+  val contentPackageSchemaLabel: (schemaVersion: Int) -> String
+  val contentPackageChecksumLabel: (shortHash: String) -> String
+  val contentImportStatusLabel: (status: String) -> String
+  val contentHistoryImportedCountLabel: (count: Int) -> String
+  val contentHistorySkippedCountLabel: (count: Int) -> String
   val jsonImportTitle: String
   val jsonImportSubtitle: String
   val jsonImportPhase3Title: String
   val jsonImportPhase3Body: String
   val jsonImportSafNoticeTitle: String
   val jsonImportSafNoticeBody: String
+  val jsonImportSchemaVersionBadge: (majorVersion: Int) -> String
+  val jsonImportSafReadyBadge: String
   val jsonImportChecklistTitle: String
   val jsonImportChecklistItems: List<String>
+  val jsonImportSelectFileAction: String
+  val jsonImportChooseAnotherAction: String
+  val jsonImportValidatingTitle: String
+  val jsonImportValidatingBody: String
+  val jsonImportImportingTitle: String
+  val jsonImportImportingBody: String
+  val jsonImportFileInfoTitle: String
+  val jsonImportFileNameLabel: String
+  val jsonImportFileSizeLabel: String
+  val jsonImportFileMimeLabel: String
+  val jsonImportFileChecksumLabel: String
+  val jsonImportReadErrorTitle: String
+  val jsonImportVerdictValidTitle: String
+  val jsonImportVerdictWarningsTitle: String
+  val jsonImportVerdictInvalidTitle: String
+  val jsonImportCompatibilityNewBadge: String
+  val jsonImportCompatibilityDuplicateBadge: String
+  val jsonImportCompatibilityUpdateUnsupportedBadge: String
+  val jsonImportCompatibilityConflictBadge: String
+  val jsonImportPreviewTitle: String
+  val jsonImportPackageMetaLabel: (versionName: String, versionCode: Int, schemaVersion: Int) -> String
+  val jsonImportNewRecordsLabel: (count: Int) -> String
+  val jsonImportExistingMatchingLabel: (count: Int) -> String
+  val jsonImportConflictsCountLabel: (count: Int) -> String
+  val jsonImportCoursesLabel: String
+  val jsonImportLevelsLabel: String
+  val jsonImportModulesLabel: String
+  val jsonImportChaptersLabel: String
+  val jsonImportLessonsLabel: String
+  val jsonImportObjectivesLabel: String
+  val jsonImportBlocksLabel: String
+  val jsonImportExercisesLabel: String
+  val jsonImportAssessmentsLabel: String
+  val jsonImportAssessmentMixLabel: (lessonCount: Int, chapterCount: Int) -> String
+  val jsonImportQuestionsLabel: String
+  val jsonImportOptionsLabel: String
+  val jsonImportBilingualCoverageLabel: (enCount: Int, faCount: Int) -> String
+  val jsonImportErrorsTitle: (count: Int) -> String
+  val jsonImportWarningsTitle: (count: Int) -> String
+  val jsonImportConfirmAction: String
+  val jsonImportConfirmDisabledHint: String
+  val jsonImportConfirmDialogTitle: String
+  val jsonImportConfirmDialogBody: (title: String, versionName: String, totalRecords: Int) -> String
+  val jsonImportConfirmProceedAction: String
+  val jsonImportSuccessTitle: String
+  val jsonImportSuccessBody: (title: String, importedRecords: Int) -> String
+  val jsonImportInspectCoursesAction: String
+  val jsonImportInspectPathAction: String
+  val jsonImportFailureTitle: String
 
   // About F ADMIN
   val aboutTitle: String
@@ -399,8 +467,11 @@ object EnglishFAdminStrings : FAdminStrings {
   override val dashboardContinueTitle = "Continue Learning"
   override val dashboardContinueEmptyTitle = "No Active Lesson Yet"
   override val dashboardContinueEmptyBody = "Educational modules and lessons will appear here once content packages are installed."
+  override val dashboardContinueAllDoneTitle = "All Lessons Completed"
+  override val dashboardContinueAllDoneBody = "You have completed every available lesson. Review your courses or take chapter examinations."
   override val dashboardTodayTitle = "Today's Learning Activities"
   override val dashboardTodayEmptyBody = "Your daily study target is configured. Guided daily lesson tasks will populate after course content is installed."
+  override val dashboardTodayActiveBody: (Int, Int) -> String = { done, target -> "Today's lesson goal: $done / $target lessons completed." }
   override val dashboardAssessmentsTitle = "Recent Assessment Results"
   override val dashboardAssessmentsEmptyBody = "No assessment attempts recorded yet."
   override val dashboardRemindersTitle = "Upcoming Reminders"
@@ -522,12 +593,18 @@ object EnglishFAdminStrings : FAdminStrings {
   override val bookmarksEmptyBody = "No lessons bookmarked yet. Bookmark any lesson inside the reader to revisit it quickly."
   override val historyDayLabel: (Long) -> String = { day -> "Day $day" }
   override val historyMinutesFormat: (Int, Int) -> String = { done, target -> "$done/$target min" }
+  override val levelBadgeFormat: (Int) -> String = { levelNumber -> "L$levelNumber" }
   override val dailyLearningTitle = "Daily Learning"
   override val dailyLearningSubtitle = "Configure your daily study cadence and learning target"
   override val dailyTargetEditorTitle = "Today's Target Configuration"
   override val dailyTargetLessonsLabel = "Target Lessons Today"
   override val dailySavePlanAction = "Save Daily Plan"
   override val dailyPlanSavedMessage = "Daily learning plan updated."
+  override val dailyTodaySummaryTitle = "Today's Study Progress"
+  override val dailyCurriculumReadyTitle = "Ready for Today's Study"
+  override val dailyCurriculumReadyBody = "Open your next available lesson or explore your installed courses to record study minutes toward today's target."
+  override val dailyOpenNextLessonAction = "Continue Next Lesson"
+  override val dailyOpenCoursesAction = "Browse Courses"
   override val dailyActivitiesEmptyTitle = "No Scheduled Lessons for Today"
   override val dailyActivitiesEmptyBody = "Daily lesson assignments will appear once curriculum packages are imported."
   override val assessmentsTitle = "Assessments"
@@ -672,24 +749,100 @@ object EnglishFAdminStrings : FAdminStrings {
   override val contentMgmtSubtitle = "Offline curriculum packages, schema versioning, and import logs"
   override val contentInstalledPackagesTitle = "Installed Content Packages"
   override val contentInstalledEmptyTitle = "No Content Packages Installed"
-  override val contentInstalledEmptyBody = "The normalized Room schema for courses, levels, modules, chapters, lessons, exercises, and assessments is ready for Phase 03."
+  override val contentInstalledEmptyBody = "Import a verified JSON curriculum package using Android's system document picker (SAF) to add courses, lessons, and assessments offline."
   override val contentImportHistoryTitle = "Import History"
   override val contentImportHistoryEmpty = "No JSON package imports have been executed yet."
-  override val contentOpenJsonImportAction = "JSON Import Readiness"
-  override val jsonImportTitle = "JSON Import Entry Point"
-  override val jsonImportSubtitle = "Prepared architecture for Phase 03 Storage Access Framework (SAF) package import"
-  override val jsonImportPhase3Title = "JSON Import Engine Scheduled for Phase 03"
-  override val jsonImportPhase3Body = "To maintain strict data integrity and avoid nonfunctional placeholders, file importing is intentionally deferred to Phase 03. No broad storage permissions are requested."
+  override val contentOpenJsonImportAction = "Import JSON Package"
+  override val contentPackageVersionBadge: (Int) -> String = { versionCode -> "v$versionCode" }
+  override val contentPackageSchemaLabel: (Int) -> String = { schema -> "Schema v$schema" }
+  override val contentPackageChecksumLabel: (String) -> String = { hash -> "SHA-256: $hash" }
+  override val contentImportStatusLabel: (String) -> String = { status ->
+    when (status.trim().lowercase()) {
+      "succeeded", "success", "completed" -> "Succeeded"
+      "skipped_duplicate" -> "Skipped (Duplicate)"
+      "rejected_invalid" -> "Rejected (Invalid)"
+      "failed", "error" -> "Failed"
+      "pending", "in_progress" -> "Pending"
+      else -> status
+    }
+  }
+  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count imported" }
+  override val contentHistorySkippedCountLabel: (Int) -> String = { count -> "$count skipped" }
+  override val jsonImportTitle = "Import JSON Package"
+  override val jsonImportSubtitle = "Offline SAF file picker, strict pre-import validation, and atomic Room installation"
+  override val jsonImportPhase3Title = "Offline JSON Curriculum Package Engine"
+  override val jsonImportPhase3Body = "Select a .json curriculum package from your device. F ADMIN validates structure, blocks, and assessments before writing any records."
   override val jsonImportSafNoticeTitle = "Privacy-First Storage Access Framework"
-  override val jsonImportSafNoticeBody = "In Phase 03, you will select verified .json packages via Android's system document picker (SAF) without granting filesystem-wide permissions."
-  override val jsonImportChecklistTitle = "Architecture Readiness Guarantees"
+  override val jsonImportSafNoticeBody = "Files are read strictly through Android's system document picker (SAF) up to 20 MiB with UTF-8 and SHA-256 verification. Zero network or broad storage permissions are used."
+  override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "Schema v$majorVersion" }
+  override val jsonImportSafReadyBadge = "SAF Ready"
+  override val jsonImportChecklistTitle = "Validation & Safety Guarantees"
   override val jsonImportChecklistItems = listOf(
-    "Stable string identifiers across all curriculum entities",
-    "Explicit ContentPackage & ContentVersion compatibility tracking",
-    "ContentImportHistory audit trail for every future import",
-    "Clean separation between curriculum packages and local study progress",
-    "Non-destructive Room schema migration registry",
+    "Strict UTF-8 decoding and 20 MiB bounded offline file reading",
+    "Complete hierarchy, block-type, and 20Q/30Q assessment validation before DB writes",
+    "Atomic Room transactions that roll back completely on any failure",
+    "Existing learner progress, attempts, notes, bookmarks, and reminders remain untouched",
+    "Full ContentImportHistory audit logging for every import attempt",
   )
+  override val jsonImportSelectFileAction = "Select JSON File (SAF)"
+  override val jsonImportChooseAnotherAction = "Choose Another File"
+  override val jsonImportValidatingTitle = "Validating JSON Package..."
+  override val jsonImportValidatingBody = "Checking UTF-8 encoding, schema contract, hierarchy integrity, content blocks, and assessments."
+  override val jsonImportImportingTitle = "Installing Curriculum Package..."
+  override val jsonImportImportingBody = "Writing validated package records inside an atomic local Room transaction."
+  override val jsonImportFileInfoTitle = "Selected File Metadata"
+  override val jsonImportFileNameLabel = "File Name"
+  override val jsonImportFileSizeLabel = "File Size"
+  override val jsonImportFileMimeLabel = "MIME Type"
+  override val jsonImportFileChecksumLabel = "SHA-256"
+  override val jsonImportReadErrorTitle = "Unable to Read Selected File"
+  override val jsonImportVerdictValidTitle = "Validation Passed — Ready to Import"
+  override val jsonImportVerdictWarningsTitle = "Valid With Warnings — Ready to Import"
+  override val jsonImportVerdictInvalidTitle = "Validation Failed — Import Blocked"
+  override val jsonImportCompatibilityNewBadge = "New Package"
+  override val jsonImportCompatibilityDuplicateBadge = "Already Installed"
+  override val jsonImportCompatibilityUpdateUnsupportedBadge = "Version Conflict"
+  override val jsonImportCompatibilityConflictBadge = "ID Collision"
+  override val jsonImportPreviewTitle = "Package Import Preview"
+  override val jsonImportPackageMetaLabel: (String, Int, Int) -> String = { versionName, versionCode, schemaVersion ->
+    "Version $versionName (code $versionCode) · Schema v$schemaVersion"
+  }
+  override val jsonImportNewRecordsLabel: (Int) -> String = { count -> "$count new records" }
+  override val jsonImportExistingMatchingLabel: (Int) -> String = { count -> "$count already installed" }
+  override val jsonImportConflictsCountLabel: (Int) -> String = { count -> "$count conflicts" }
+  override val jsonImportCoursesLabel = "Courses"
+  override val jsonImportLevelsLabel = "Levels"
+  override val jsonImportModulesLabel = "Modules"
+  override val jsonImportChaptersLabel = "Chapters"
+  override val jsonImportLessonsLabel = "Lessons"
+  override val jsonImportObjectivesLabel = "Objectives"
+  override val jsonImportBlocksLabel = "Content Blocks"
+  override val jsonImportExercisesLabel = "Exercises"
+  override val jsonImportAssessmentsLabel = "Assessments"
+  override val jsonImportAssessmentMixLabel: (Int, Int) -> String = { lessonCount, chapterCount ->
+    "$lessonCount lesson / $chapterCount chapter exam"
+  }
+  override val jsonImportQuestionsLabel = "Questions"
+  override val jsonImportOptionsLabel = "Answer Options"
+  override val jsonImportBilingualCoverageLabel: (Int, Int) -> String = { enCount, faCount ->
+    "Localized items: $enCount EN · $faCount FA"
+  }
+  override val jsonImportErrorsTitle: (Int) -> String = { count -> "Blocking Validation Errors ($count)" }
+  override val jsonImportWarningsTitle: (Int) -> String = { count -> "Non-Blocking Warnings ($count)" }
+  override val jsonImportConfirmAction = "Confirm & Import Package"
+  override val jsonImportConfirmDisabledHint = "Resolve blocking validation errors or duplicate/conflict issues before importing."
+  override val jsonImportConfirmDialogTitle = "Confirm Offline Package Import"
+  override val jsonImportConfirmDialogBody: (String, String, Int) -> String = { title, versionName, totalRecords ->
+    "Install \"$title\" ($versionName) with $totalRecords curriculum records into the local database? Your existing progress, attempts, notes, bookmarks, and reminders will not be modified."
+  }
+  override val jsonImportConfirmProceedAction = "Install Package"
+  override val jsonImportSuccessTitle = "Package Imported Successfully"
+  override val jsonImportSuccessBody: (String, Int) -> String = { title, importedRecords ->
+    "\"$title\" was verified and installed atomically ($importedRecords curriculum records added). Local learner records remained untouched."
+  }
+  override val jsonImportInspectCoursesAction = "Inspect Courses"
+  override val jsonImportInspectPathAction = "Open Learning Path"
+  override val jsonImportFailureTitle = "Import Not Completed"
   override val aboutTitle = "About F ADMIN"
   override val aboutSubtitle = "Offline-first Instagram account administration academy"
   override val aboutMissionTitle = "Universal Account Mastery"
@@ -736,8 +889,11 @@ object PersianFAdminStrings : FAdminStrings {
   override val dashboardContinueTitle = "ادامه یادگیری"
   override val dashboardContinueEmptyTitle = "هنوز درس فعالی ثبت نشده است"
   override val dashboardContinueEmptyBody = "پس از نصب بسته‌های آموزشی، درس‌های جاری و دکمه ادامه یادگیری در این بخش نمایش داده می‌شوند."
+  override val dashboardContinueAllDoneTitle = "تمام درس‌ها تکمیل شده‌اند"
+  override val dashboardContinueAllDoneBody = "شما تمام درس‌های موجود را تکمیل کرده‌اید. برای مرور یا شرکت در آزمون فصل به بخش دوره‌ها بروید."
   override val dashboardTodayTitle = "فعالیت‌های یادگیری امروز"
   override val dashboardTodayEmptyBody = "هدف مطالعه روزانه شما ثبت شده است. تکالیف آموزشی روزانه پس از نصب محتوای دوره نمایش داده می‌شوند."
+  override val dashboardTodayActiveBody: (Int, Int) -> String = { done, target -> "هدف درس امروز: $done از $target درس تکمیل شده است." }
   override val dashboardAssessmentsTitle = "نتایج آزمون‌های اخیر"
   override val dashboardAssessmentsEmptyBody = "هنوز آزمونی ثبت نشده است."
   override val dashboardRemindersTitle = "یادآورهای پیش‌رو"
@@ -859,12 +1015,18 @@ object PersianFAdminStrings : FAdminStrings {
   override val bookmarksEmptyBody = "هنوز درسی نشانک‌گذاری نشده است. برای دسترسی سریع، هر درسی را داخل درس‌خوان نشانک کنید."
   override val historyDayLabel: (Long) -> String = { day -> "روز $day" }
   override val historyMinutesFormat: (Int, Int) -> String = { done, target -> "$done از $target دقیقه" }
+  override val levelBadgeFormat: (Int) -> String = { levelNumber -> "سطح $levelNumber" }
   override val dailyLearningTitle = "یادگیری روزانه"
   override val dailyLearningSubtitle = "تنظیم ریتم مطالعه و هدف روزانه"
   override val dailyTargetEditorTitle = "تنظیم هدف امروز"
   override val dailyTargetLessonsLabel = "تعداد درس هدف امروز"
   override val dailySavePlanAction = "ذخیره برنامه روزانه"
   override val dailyPlanSavedMessage = "برنامه روزانه با موفقیت ذخیره شد."
+  override val dailyTodaySummaryTitle = "پیشرفت مطالعه امروز"
+  override val dailyCurriculumReadyTitle = "آماده برای مطالعه امروز"
+  override val dailyCurriculumReadyBody = "درس در دسترس بعدی را مطالعه کنید یا وارد دوره‌ها شوید تا زمان مطالعه و پیشرفت امروز شما ثبت شود."
+  override val dailyOpenNextLessonAction = "ادامه درس بعدی"
+  override val dailyOpenCoursesAction = "مشاهده دوره‌ها"
   override val dailyActivitiesEmptyTitle = "برنامه درسی فعالی برای امروز نیست"
   override val dailyActivitiesEmptyBody = "پس از نصب بسته‌های آموزشی، درس‌های پیشنهادی امروز در این قسمت نمایش داده می‌شوند."
   override val assessmentsTitle = "آزمون‌ها و ارزیابی"
@@ -1009,24 +1171,100 @@ object PersianFAdminStrings : FAdminStrings {
   override val contentMgmtSubtitle = "بسته‌های آموزشی آفلاین، نسخه‌بندی و تاریخچه ورود محتوا"
   override val contentInstalledPackagesTitle = "بسته‌های محتوای نصب‌شده"
   override val contentInstalledEmptyTitle = "بسته‌ای نصب نشده است"
-  override val contentInstalledEmptyBody = "ساختار نرمال‌شده پایگاه‌داده برای دوره‌ها، سطوح، ماژول‌ها، فصل‌ها، درس‌ها، تمرین‌ها و آزمون‌ها برای فاز ۰۳ آماده است."
+  override val contentInstalledEmptyBody = "برای افزودن دوره‌ها، درس‌ها و آزمون‌ها به صورت آفلاین، یک بسته JSON معتبر را از طریق انتخابگر سیستم (SAF) وارد کنید."
   override val contentImportHistoryTitle = "تاریخچه ورود بسته‌ها"
   override val contentImportHistoryEmpty = "هنوز هیچ بسته JSON وارد نشده است."
-  override val contentOpenJsonImportAction = "آمادگی ورود JSON"
-  override val jsonImportTitle = "ورودی مدیریت JSON"
-  override val jsonImportSubtitle = "معماری آماده برای انتخاب فایل از طریق Storage Access Framework در فاز ۰۳"
-  override val jsonImportPhase3Title = "موتور ورود JSON در فاز ۰۳ پیاده‌سازی می‌شود"
-  override val jsonImportPhase3Body = "برای حفظ یکپارچگی داده‌ها و پرهیز از دکمه‌های نمایشی غیرواقعی، عملیات انتخاب و نصب فایل در فاز ۰۳ فعال خواهد شد و هیچ مجوز دسترسی گسترده به حافظه درخواست نمی‌شود."
+  override val contentOpenJsonImportAction = "ورود بسته JSON"
+  override val contentPackageVersionBadge: (Int) -> String = { versionCode -> "نسخه $versionCode" }
+  override val contentPackageSchemaLabel: (Int) -> String = { schema -> "ساختار نسخه $schema" }
+  override val contentPackageChecksumLabel: (String) -> String = { hash -> "امضای SHA-256: $hash" }
+  override val contentImportStatusLabel: (String) -> String = { status ->
+    when (status.trim().lowercase()) {
+      "succeeded", "success", "completed" -> "موفق"
+      "skipped_duplicate" -> "رد شده (تکراری)"
+      "rejected_invalid" -> "رد شده (نامعتبر)"
+      "failed", "error" -> "ناموفق"
+      "pending", "in_progress" -> "در حال انجام"
+      else -> status
+    }
+  }
+  override val contentHistoryImportedCountLabel: (Int) -> String = { count -> "$count مورد وارد شد" }
+  override val contentHistorySkippedCountLabel: (Int) -> String = { count -> "$count مورد نادیده گرفته شد" }
+  override val jsonImportTitle = "ورود بسته آموزشی JSON"
+  override val jsonImportSubtitle = "انتخاب امن فایل با SAF، اعتبارسنجی دقیق پیش از ورود و نصب تراکنشی در پایگاه‌داده"
+  override val jsonImportPhase3Title = "موتور آفلاین ورود بسته آموزشی JSON"
+  override val jsonImportPhase3Body = "یک فایل بسته آموزشی .json را از دستگاه خود انتخاب کنید. F ADMIN پیش از ذخیره، تمام ساختار، بلوک‌ها و آزمون‌ها را بررسی می‌کند."
   override val jsonImportSafNoticeTitle = "معماری امن بدون مجوز دسترسی کل حافظه"
-  override val jsonImportSafNoticeBody = "در فاز ۰۳ فایل‌های .json تنها با انتخاب مستقیم شما از طریق انتخابگر رسمی سیستم (SAF) خوانده و اعتبارسنجی می‌شوند."
-  override val jsonImportChecklistTitle = "تضمین‌های معماری"
+  override val jsonImportSafNoticeBody = "فایل‌ها تنها با انتخاب مستقیم شما از طریق انتخابگر رسمی سیستم (SAF) تا سقف ۲۰ مگابایت با بررسی UTF-8 و SHA-256 خوانده می‌شوند."
+  override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "ساختار نسخه $majorVersion" }
+  override val jsonImportSafReadyBadge = "آماده برای SAF"
+  override val jsonImportChecklistTitle = "تضمین‌های اعتبارسنجی و ایمنی"
   override val jsonImportChecklistItems = listOf(
-    "شناسه‌های پایدار برای تمام موجودیت‌های آموزشی",
-    "ردیابی نسخه و سازگاری با ContentPackage و ContentVersion",
-    "ثبت کامل سوابق در جدول ContentImportHistory",
-    "جداسازی تمیز محتوای آموزشی از پیشرفت مطالعه محلی",
-    "مکانیزم مهاجرت امن و غیرمخرب پایگاه‌داده Room",
+    "رمزگشایی دقیق UTF-8 و سقف ایمن ۲۰ مگابایت بدون نیاز به اینترنت",
+    "اعتبارسنجی کامل سلسله‌مراتب، بلوک‌های محتوا و آزمون‌های ۲۰ و ۳۰ سوالی پیش از ثبت",
+    "تراکنش اتمی Room با بازگشت کامل تغییرات در صورت بروز خطا",
+    "حفظ کامل پیشرفت یادگیری، آزمون‌ها، یادداشت‌ها، نشانک‌ها و یادآورهای کاربر",
+    "ثبت کامل سوابق موفقیت و خطا در تاریخچه ورود بسته‌ها",
   )
+  override val jsonImportSelectFileAction = "انتخاب فایل JSON (SAF)"
+  override val jsonImportChooseAnotherAction = "انتخاب فایل دیگر"
+  override val jsonImportValidatingTitle = "در حال اعتبارسنجی بسته JSON..."
+  override val jsonImportValidatingBody = "بررسی رمزگذاری UTF-8، نسخه ساختار، صحت سلسله‌مراتب، بلوک‌های درس و استاندارد آزمون‌ها."
+  override val jsonImportImportingTitle = "در حال نصب بسته آموزشی..."
+  override val jsonImportImportingBody = "ذخیره‌سازی تراکنشی و ایمن اطلاعات تاییدشده در پایگاه‌داده محلی Room."
+  override val jsonImportFileInfoTitle = "مشخصات فایل انتخاب‌شده"
+  override val jsonImportFileNameLabel = "نام فایل"
+  override val jsonImportFileSizeLabel = "حجم فایل"
+  override val jsonImportFileMimeLabel = "نوع MIME"
+  override val jsonImportFileChecksumLabel = "امضای SHA-256"
+  override val jsonImportReadErrorTitle = "خطا در خواندن فایل انتخاب‌شده"
+  override val jsonImportVerdictValidTitle = "اعتبارسنجی موفق — آماده برای ورود"
+  override val jsonImportVerdictWarningsTitle = "معتبر همراه با هشدار — آماده برای ورود"
+  override val jsonImportVerdictInvalidTitle = "اعتبارسنجی ناموفق — ورود مسدود شد"
+  override val jsonImportCompatibilityNewBadge = "بسته جدید"
+  override val jsonImportCompatibilityDuplicateBadge = "قبلاً نصب شده"
+  override val jsonImportCompatibilityUpdateUnsupportedBadge = "تعارض نسخه"
+  override val jsonImportCompatibilityConflictBadge = "تداخل شناسه"
+  override val jsonImportPreviewTitle = "پیش‌نمایش بسته پیش از ورود"
+  override val jsonImportPackageMetaLabel: (String, Int, Int) -> String = { versionName, versionCode, schemaVersion ->
+    "نسخه $versionName (کد $versionCode) · ساختار نسخه $schemaVersion"
+  }
+  override val jsonImportNewRecordsLabel: (Int) -> String = { count -> "$count رکورد جدید" }
+  override val jsonImportExistingMatchingLabel: (Int) -> String = { count -> "$count مورد از قبل نصب‌شده" }
+  override val jsonImportConflictsCountLabel: (Int) -> String = { count -> "$count تداخل" }
+  override val jsonImportCoursesLabel = "دوره‌ها"
+  override val jsonImportLevelsLabel = "سطوح"
+  override val jsonImportModulesLabel = "ماژول‌ها"
+  override val jsonImportChaptersLabel = "فصل‌ها"
+  override val jsonImportLessonsLabel = "درس‌ها"
+  override val jsonImportObjectivesLabel = "اهداف"
+  override val jsonImportBlocksLabel = "بلوک‌های محتوا"
+  override val jsonImportExercisesLabel = "تمرین‌های عملی"
+  override val jsonImportAssessmentsLabel = "آزمون‌ها"
+  override val jsonImportAssessmentMixLabel: (Int, Int) -> String = { lessonCount, chapterCount ->
+    "$lessonCount ارزیابی درس / $chapterCount آزمون فصل"
+  }
+  override val jsonImportQuestionsLabel = "سوالات"
+  override val jsonImportOptionsLabel = "گزینه‌ها"
+  override val jsonImportBilingualCoverageLabel: (Int, Int) -> String = { enCount, faCount ->
+    "پوشش دوزبانه: $enCount انگلیسی · $faCount فارسی"
+  }
+  override val jsonImportErrorsTitle: (Int) -> String = { count -> "خطاهای مسدودکننده ($count)" }
+  override val jsonImportWarningsTitle: (Int) -> String = { count -> "هشدارهای غیرمسدودکننده ($count)" }
+  override val jsonImportConfirmAction = "تایید و نصب بسته"
+  override val jsonImportConfirmDisabledHint = "برای فعال شدن نصب، خطاهای اعتبارسنجی یا تداخل نسخه/شناسه را برطرف کنید."
+  override val jsonImportConfirmDialogTitle = "تایید نهایی ورود بسته آموزشی"
+  override val jsonImportConfirmDialogBody: (String, String, Int) -> String = { title, versionName, totalRecords ->
+    "آیا از نصب بسته «$title» ($versionName) شامل $totalRecords رکورد آموزشی مطمئن هستید؟ پیشرفت‌های قبلی، آزمون‌ها، یادداشت‌ها و یادآورهای شما بدون هیچ تغییری حفظ خواهند شد."
+  }
+  override val jsonImportConfirmProceedAction = "نصب بسته"
+  override val jsonImportSuccessTitle = "بسته آموزشی با موفقیت وارد شد"
+  override val jsonImportSuccessBody: (String, Int) -> String = { title, importedRecords ->
+    "بسته «$title» پس از اعتبارسنجی کامل به صورت تراکنشی نصب شد ($importedRecords رکورد آموزشی). سوابق مطالعه محلی شما دست‌نخورده باقی ماندند."
+  }
+  override val jsonImportInspectCoursesAction = "مشاهده دوره‌ها"
+  override val jsonImportInspectPathAction = "مشاهده مسیر یادگیری"
+  override val jsonImportFailureTitle = "ورود بسته انجام نشد"
   override val aboutTitle = "درباره F ADMIN"
   override val aboutSubtitle = "آکادمی آفلاین مدیریت حرفه‌ای اینستاگرام"
   override val aboutMissionTitle = "آموزش جامع برای همه اکانت‌ها"

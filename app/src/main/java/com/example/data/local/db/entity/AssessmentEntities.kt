@@ -79,6 +79,12 @@ data class AssessmentEntity(
   val sortOrder: Int = 0,
   @ColumnInfo(name = "is_active")
   val isActive: Boolean = true,
+  @ColumnInfo(name = "content_revision")
+  val contentRevision: Int = 1,
+  @ColumnInfo(name = "is_deprecated")
+  val isDeprecated: Boolean = false,
+  @ColumnInfo(name = "deprecated_version_code")
+  val deprecatedVersionCode: Int? = null,
 )
 
 @Entity(
@@ -119,6 +125,14 @@ data class QuestionEntity(
   val points: Int = 1,
   @ColumnInfo(name = "sort_order")
   val sortOrder: Int = 0,
+  @ColumnInfo(name = "content_revision")
+  val contentRevision: Int = 1,
+  @ColumnInfo(name = "is_active")
+  val isActive: Boolean = true,
+  @ColumnInfo(name = "is_deprecated")
+  val isDeprecated: Boolean = false,
+  @ColumnInfo(name = "deprecated_version_code")
+  val deprecatedVersionCode: Int? = null,
 )
 
 @Entity(
@@ -147,6 +161,14 @@ data class AnswerOptionEntity(
   val isCorrect: Boolean = false,
   @ColumnInfo(name = "sort_order")
   val sortOrder: Int = 0,
+  @ColumnInfo(name = "content_revision")
+  val contentRevision: Int = 1,
+  @ColumnInfo(name = "is_active")
+  val isActive: Boolean = true,
+  @ColumnInfo(name = "is_deprecated")
+  val isDeprecated: Boolean = false,
+  @ColumnInfo(name = "deprecated_version_code")
+  val deprecatedVersionCode: Int? = null,
 )
 
 @Entity(
@@ -205,6 +227,8 @@ data class AssessmentAttemptEntity(
   val completedAt: Long,
   @ColumnInfo(name = "submission_key")
   val submissionKey: String? = null,
+  @ColumnInfo(name = "question_snapshots_json")
+  val questionSnapshotsJson: String = "",
 )
 
 /**

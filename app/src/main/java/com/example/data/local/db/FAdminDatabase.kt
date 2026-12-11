@@ -17,6 +17,7 @@ import com.example.data.local.db.entity.ChapterEntity
 import com.example.data.local.db.entity.ChapterProgressEntity
 import com.example.data.local.db.entity.ContentImportHistoryEntity
 import com.example.data.local.db.entity.ContentPackageEntity
+import com.example.data.local.db.entity.ContentRevisionEntity
 import com.example.data.local.db.entity.ContentVersionEntity
 import com.example.data.local.db.entity.CourseEntity
 import com.example.data.local.db.entity.CourseLevelEntity
@@ -39,6 +40,7 @@ import com.example.data.local.db.entity.ReminderEntity
   entities = [
     ContentPackageEntity::class,
     ContentVersionEntity::class,
+    ContentRevisionEntity::class,
     ContentImportHistoryEntity::class,
     CourseEntity::class,
     CourseLevelEntity::class,
@@ -73,7 +75,7 @@ abstract class FAdminDatabase : RoomDatabase() {
 
   companion object {
     const val DATABASE_NAME = "f_admin_learning.db"
-    const val SCHEMA_VERSION = 5
+    const val SCHEMA_VERSION = 7
 
     val MIGRATION_1_2 = object : Migration(1, 2) {
       override fun migrate(db: SupportSQLiteDatabase) {
@@ -747,6 +749,125 @@ abstract class FAdminDatabase : RoomDatabase() {
     }
 
     /**
+     * Non-destructive v5 -> v6 migration for Phase 03 Prompt 01 JSON Content Import:
+     * - Adds bilingual package metadata columns [title_fa] and [description_fa] to [content_packages].
+     * - Extends [content_import_history] with structured audit metadata (package key/version code,
+     *   checksum, imported/skipped/warning counts, and validation summary).
+     * - Preserves all installed curriculum and learner records untouched.
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE content_packages ADD COLUMN title_fa TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE content_packages ADD COLUMN description_fa TEXT NOT NULL DEFAULT ''")
+
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN package_key TEXT")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN package_version_code INTEGER")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN checksum_sha256 TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN imported_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN skipped_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN warning_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN validation_summary TEXT NOT NULL DEFAULT ''")
+      }
+    }
+
+    /**
+     * Non-destructive v6 -> v7 migration for Phase 03 Prompt 02 Package Update & Versioning Engine:
+     * - Extends [content_versions] and [content_import_history] with update diff & operation audit columns.
+     * - Creates [content_revisions] to track per-entity additions, updates, deprecations, and conflicts.
+     * - Adds non-destructive revision & deprecation columns across curriculum and assessment tables
+     *   (never dropping or replacing active rows or learner child records).
+     * - Adds [question_snapshots_json] to [assessment_attempts] so completed attempt reviews remain
+     *   immutable even when questions/options are revised or deprecated in future package versions.
+     */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE content_versions ADD COLUMN checksum_sha256 TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE content_versions ADD COLUMN operation_type TEXT NOT NULL DEFAULT 'initial_install'")
+        db.execSQL("ALTER TABLE content_versions ADD COLUMN status TEXT NOT NULL DEFAULT 'applied'")
+
+        db.execSQL(
+          """
+          CREATE TABLE IF NOT EXISTS content_revisions (
+            revision_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            package_id TEXT NOT NULL,
+            version_code INTEGER NOT NULL,
+            previous_version_code INTEGER,
+            entity_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            change_type TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            recorded_at INTEGER NOT NULL,
+            FOREIGN KEY(package_id) REFERENCES content_packages(package_id) ON DELETE CASCADE
+          )
+          """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_content_revisions_package_id ON content_revisions (package_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_content_revisions_version_code ON content_revisions (version_code)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_content_revisions_entity_type ON content_revisions (entity_type)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_content_revisions_recorded_at ON content_revisions (recorded_at)")
+
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN operation_type TEXT NOT NULL DEFAULT 'initial_install'")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN previous_version_code INTEGER")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN previous_version_name TEXT")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN updated_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN deprecated_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN unchanged_count INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE content_import_history ADD COLUMN conflict_count INTEGER NOT NULL DEFAULT 0")
+
+        db.execSQL("ALTER TABLE courses ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE courses ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE courses ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE course_levels ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE course_levels ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE course_levels ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE modules ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE modules ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE modules ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE chapters ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE chapters ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE chapters ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE lessons ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE lessons ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE lessons ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE learning_objectives ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE learning_objectives ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE learning_objectives ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE learning_objectives ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE lesson_contents ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE lesson_contents ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE lesson_contents ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE lesson_contents ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE practical_exercises ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE practical_exercises ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE practical_exercises ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE practical_exercises ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE assessments ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE assessments ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE assessments ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE questions ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE questions ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE questions ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE questions ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE answer_options ADD COLUMN content_revision INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE answer_options ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE answer_options ADD COLUMN is_deprecated INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE answer_options ADD COLUMN deprecated_version_code INTEGER")
+
+        db.execSQL("ALTER TABLE assessment_attempts ADD COLUMN question_snapshots_json TEXT NOT NULL DEFAULT ''")
+      }
+    }
+
+    /**
      * Explicit, non-destructive migration registry for F ADMIN schema evolutions.
      * Never use fallbackToDestructiveMigration() in production builds.
      */
@@ -755,6 +876,8 @@ abstract class FAdminDatabase : RoomDatabase() {
       MIGRATION_2_3,
       MIGRATION_3_4,
       MIGRATION_4_5,
+      MIGRATION_5_6,
+      MIGRATION_6_7,
     )
 
     @Volatile

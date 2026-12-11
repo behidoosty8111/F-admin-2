@@ -150,6 +150,24 @@ interface LearnerProgressDao {
   @Query("DELETE FROM lesson_bookmarks WHERE lesson_id = :lessonId")
   suspend fun deleteBookmark(lessonId: String)
 
+  @Query("SELECT * FROM assessment_attempts ORDER BY completed_at DESC, attempt_id DESC")
+  suspend fun getAllAssessmentAttemptsOnce(): List<AssessmentAttemptEntity>
+
+  @Query("SELECT * FROM assessment_attempts WHERE assessment_id IN (:assessmentIds)")
+  suspend fun getAttemptsForAssessmentsOnce(assessmentIds: List<String>): List<AssessmentAttemptEntity>
+
+  @Query("UPDATE assessment_attempts SET question_snapshots_json = :snapshotsJson WHERE attempt_id = :attemptId")
+  suspend fun updateAttemptQuestionSnapshot(attemptId: Long, snapshotsJson: String)
+
+  @Query("SELECT * FROM daily_learning_plans ORDER BY date_epoch_day DESC")
+  suspend fun getAllDailyPlansOnce(): List<DailyLearningPlanEntity>
+
+  @Query("SELECT * FROM lesson_bookmarks ORDER BY created_at DESC")
+  suspend fun getAllBookmarksOnce(): List<LessonBookmarkEntity>
+
+  @Query("SELECT * FROM lesson_notes ORDER BY updated_at DESC, note_id DESC")
+  suspend fun getAllLessonNotesOnce(): List<LessonNoteEntity>
+
   @Query("SELECT * FROM lesson_notes WHERE lesson_id = :lessonId ORDER BY updated_at DESC, note_id DESC")
   fun observeNotesForLesson(lessonId: String): Flow<List<LessonNoteEntity>>
 

@@ -50,9 +50,16 @@ class AppContainer(context: Context) {
     )
   }
 
+  val safJsonFileReader: com.example.domain.contentimport.SafJsonFileReader by lazy {
+    com.example.domain.contentimport.AndroidSafJsonFileReader(appContext)
+  }
+
   val contentPackageRepository: ContentPackageRepository by lazy {
     ContentPackageRepository(
       contentManagementDao = database.contentManagementDao(),
+      curriculumDao = database.curriculumDao(),
+      database = database,
+      safJsonFileReader = safJsonFileReader,
     )
   }
 }

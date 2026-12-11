@@ -48,6 +48,15 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
           AppPreferencesDataStore(appContext).appPreferences.first().appLanguage
         }.getOrNull()
         val language = prefsLanguage ?: AppLanguage.fromCode(localConfig?.preferredLanguage)
+        val inProgressLessonTitle = inProgressLesson?.let { prog ->
+          db.curriculumDao().getLessonByIdOnce(prog.lessonId)?.let { lesson ->
+            if (language == AppLanguage.PERSIAN && lesson.titleFa.isNotBlank()) {
+              lesson.titleFa
+            } else {
+              lesson.title
+            }
+          }
+        }
         val defaultDailyTargetMinutes =
           localConfig?.dailyTargetMinutes ?: LearnerDashboardMetrics.DEFAULT_DAILY_TARGET_MINUTES
 
@@ -58,6 +67,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
           defaultDailyTargetMinutes = defaultDailyTargetMinutes,
           todayPlan = todayPlan,
           inProgressLesson = inProgressLesson,
+          inProgressLessonTitle = inProgressLessonTitle,
         )
 
         // Schedule the next occurrence respecting daysMask and local timezone/DST.

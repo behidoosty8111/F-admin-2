@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,10 @@ import com.example.data.repository.LearnerDashboardMetrics
 import com.example.data.repository.LearningHistoryItem
 import com.example.data.repository.LearningRepository
 import com.example.data.repository.LessonCompletionOutcome
+import com.example.data.repository.PackageImportExecutionResult
+import com.example.data.repository.SafPackageValidationOutcome
+import com.example.domain.contentimport.PackageValidationReport
+import com.example.domain.contentimport.SafReadResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,6 +58,28 @@ data class AssessmentActionUiState(
   val isSubmitting: Boolean = false,
   val lastStartOutcome: AssessmentStartOutcome? = null,
   val lastSubmitOutcome: AssessmentSubmitOutcome? = null,
+)
+
+sealed interface JsonImportStage {
+  data object Idle : JsonImportStage
+  data object Validating : JsonImportStage
+  data class FileReadError(val failure: SafReadResult.Failure) : JsonImportStage
+  data class PreviewReady(val report: PackageValidationReport) : JsonImportStage
+  data class Importing(val report: PackageValidationReport) : JsonImportStage
+  data class ImportSucceeded(
+    val report: PackageValidationReport,
+    val result: PackageImportExecutionResult.Succeeded,
+  ) : JsonImportStage
+  data class ImportRejectedOrFailed(
+    val report: PackageValidationReport?,
+    val messageEn: String,
+    val messageFa: String,
+  ) : JsonImportStage
+}
+
+data class JsonImportUiState(
+  val stage: JsonImportStage = JsonImportStage.Idle,
+  val showConfirmDialog: Boolean = false,
 )
 
 data class WorkspaceUiState(
@@ -95,6 +122,8 @@ class LearningWorkspaceViewModel(
   private val lastCompletionOutcomeState = MutableStateFlow<LessonCompletionOutcome?>(null)
   private val _assessmentActionState = MutableStateFlow(AssessmentActionUiState())
   val assessmentActionState: StateFlow<AssessmentActionUiState> = _assessmentActionState.asStateFlow()
+  private val _jsonImportState = MutableStateFlow(JsonImportUiState())
+  val jsonImportState: StateFlow<JsonImportUiState> = _jsonImportState.asStateFlow()
 
   private val activeCurriculumHierarchyFlow: Flow<Pair<Boolean, List<CourseNode>>> =
     curriculumRepository.observeCurriculumHierarchy()
@@ -426,6 +455,95 @@ class LearningWorkspaceViewModel(
     viewModelScope.launch {
       learningRepository.deleteReminder(reminderId = reminderId)
     }
+  }
+
+  fun onJsonFileSelected(uri: Uri) {
+    _jsonImportState.value = JsonImportUiState(stage = JsonImportStage.Validating)
+    viewModelScope.launch {
+      when (val outcome = contentPackageRepository.readAndValidateSafUri(uri)) {
+        is SafPackageValidationOutcome.ReadFailure -> {
+          _jsonImportState.value = JsonImportUiState(
+            stage = JsonImportStage.FileReadError(outcome.failure),
+          )
+        }
+        is SafPackageValidationOutcome.Validated -> {
+          _jsonImportState.value = JsonImportUiState(
+            stage = JsonImportStage.PreviewReady(outcome.report),
+          )
+        }
+      }
+    }
+  }
+
+  fun onRawJsonPreviewForTest(rawJson: String, fileName: String = "package.json") {
+    _jsonImportState.value = JsonImportUiState(stage = JsonImportStage.Validating)
+    viewModelScope.launch {
+      val report = contentPackageRepository.validateJsonContent(
+        rawJson = rawJson,
+        fileMetadata = com.example.domain.contentimport.SafSelectedFileMetadata(
+          uriString = "content://test/$fileName",
+          displayName = fileName,
+          mimeType = "application/json",
+          sizeBytes = rawJson.toByteArray().size.toLong(),
+          sha256Checksum = "test_sha256",
+          rawJson = rawJson,
+        ),
+      )
+      _jsonImportState.value = JsonImportUiState(
+        stage = JsonImportStage.PreviewReady(report),
+      )
+    }
+  }
+
+  fun requestConfirmJsonImport() {
+    val current = _jsonImportState.value.stage
+    if (current is JsonImportStage.PreviewReady && current.report.isImportAllowed) {
+      _jsonImportState.update { it.copy(showConfirmDialog = true) }
+    }
+  }
+
+  fun dismissConfirmJsonImport() {
+    _jsonImportState.update { it.copy(showConfirmDialog = false) }
+  }
+
+  fun confirmAndImportSelectedPackage() {
+    val current = _jsonImportState.value.stage
+    val report = (current as? JsonImportStage.PreviewReady)?.report ?: return
+    _jsonImportState.value = JsonImportUiState(
+      stage = JsonImportStage.Importing(report),
+      showConfirmDialog = false,
+    )
+    viewModelScope.launch {
+      when (val result = contentPackageRepository.importValidatedPackage(report)) {
+        is PackageImportExecutionResult.Succeeded -> {
+          _jsonImportState.value = JsonImportUiState(
+            stage = JsonImportStage.ImportSucceeded(report = report, result = result),
+          )
+        }
+        is PackageImportExecutionResult.Rejected -> {
+          _jsonImportState.value = JsonImportUiState(
+            stage = JsonImportStage.ImportRejectedOrFailed(
+              report = result.report,
+              messageEn = result.messageEn,
+              messageFa = result.messageFa,
+            ),
+          )
+        }
+        is PackageImportExecutionResult.Failed -> {
+          _jsonImportState.value = JsonImportUiState(
+            stage = JsonImportStage.ImportRejectedOrFailed(
+              report = report,
+              messageEn = result.messageEn,
+              messageFa = result.messageFa,
+            ),
+          )
+        }
+      }
+    }
+  }
+
+  fun resetJsonImportFlow() {
+    _jsonImportState.value = JsonImportUiState()
   }
 
   private data class LocalLearnerRecords(

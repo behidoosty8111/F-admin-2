@@ -152,6 +152,31 @@ data class DifficultyScoreStats(
     get() = if (total > 0) ((correct * 100f) / total).roundToInt().coerceIn(0, 100) else 0
 }
 
+@Serializable
+data class AttemptOptionSnapshot(
+  val optionId: String,
+  val label: String,
+  val labelFa: String = "",
+  val isCorrect: Boolean = false,
+  val sortOrder: Int = 0,
+)
+
+@Serializable
+data class AttemptQuestionSnapshot(
+  val questionId: String,
+  val prompt: String,
+  val promptFa: String = "",
+  val scenarioText: String = "",
+  val scenarioTextFa: String = "",
+  val questionType: String = "single_choice",
+  val difficulty: String = "medium",
+  val explanation: String = "",
+  val explanationFa: String = "",
+  val points: Int = 1,
+  val sortOrder: Int = 0,
+  val options: List<AttemptOptionSnapshot> = emptyList(),
+)
+
 data class AssessmentScoreBreakdown(
   val totalQuestions: Int,
   val correctCount: Int,
@@ -736,5 +761,92 @@ object AssessmentJsonCodec {
         QuestionDifficulty.fromStorageKey(key)?.let { it to stats }
       }.toMap()
     }.getOrDefault(emptyMap())
+  }
+
+  fun encodeQuestionSnapshots(snapshots: List<AttemptQuestionSnapshot>): String {
+    if (snapshots.isEmpty()) return ""
+    return json.encodeToString(snapshots)
+  }
+
+  fun decodeQuestionSnapshots(raw: String?): List<AttemptQuestionSnapshot> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching { json.decodeFromString<List<AttemptQuestionSnapshot>>(raw) }
+      .getOrDefault(emptyList())
+  }
+
+  fun buildQuestionSnapshotsFromValidated(
+    questions: List<ValidatedQuestion>,
+  ): List<AttemptQuestionSnapshot> {
+    return questions.map { vq ->
+      AttemptQuestionSnapshot(
+        questionId = vq.entity.questionId,
+        prompt = vq.entity.prompt,
+        promptFa = vq.entity.promptFa,
+        scenarioText = vq.entity.scenarioText,
+        scenarioTextFa = vq.entity.scenarioTextFa,
+        questionType = vq.entity.questionType,
+        difficulty = vq.entity.difficulty,
+        explanation = vq.entity.explanation,
+        explanationFa = vq.entity.explanationFa,
+        points = vq.entity.points,
+        sortOrder = vq.entity.sortOrder,
+        options = vq.options.map { opt ->
+          AttemptOptionSnapshot(
+            optionId = opt.optionId,
+            label = opt.label,
+            labelFa = opt.labelFa,
+            isCorrect = opt.isCorrect,
+            sortOrder = opt.sortOrder,
+          )
+        },
+      )
+    }
+  }
+
+  fun buildQuestionSnapshotsFromEntities(
+    assessmentId: String,
+    questions: List<QuestionEntity>,
+    options: List<AnswerOptionEntity>,
+    questionOrder: List<String>,
+  ): List<AttemptQuestionSnapshot> {
+    val activeOrMatching = questions
+      .filter { it.assessmentId == assessmentId }
+      .sortedWith(compareBy({ it.sortOrder }, { it.questionId }))
+    val ordered = if (questionOrder.isNotEmpty()) {
+      val byId = activeOrMatching.associateBy { it.questionId }
+      val fromOrder = questionOrder.mapNotNull { byId[it] }
+      val remaining = activeOrMatching.filter { it.questionId !in questionOrder.toSet() }
+      fromOrder + remaining
+    } else {
+      activeOrMatching
+    }
+    val optionsByQuestion = options.groupBy { it.questionId }
+    return ordered.map { q ->
+      AttemptQuestionSnapshot(
+        questionId = q.questionId,
+        prompt = q.prompt,
+        promptFa = q.promptFa,
+        scenarioText = q.scenarioText,
+        scenarioTextFa = q.scenarioTextFa,
+        questionType = q.questionType,
+        difficulty = q.difficulty,
+        explanation = q.explanation,
+        explanationFa = q.explanationFa,
+        points = q.points,
+        sortOrder = q.sortOrder,
+        options = optionsByQuestion[q.questionId]
+          .orEmpty()
+          .sortedWith(compareBy({ it.sortOrder }, { it.optionId }))
+          .map { opt ->
+            AttemptOptionSnapshot(
+              optionId = opt.optionId,
+              label = opt.label,
+              labelFa = opt.labelFa,
+              isCorrect = opt.isCorrect,
+              sortOrder = opt.sortOrder,
+            )
+          },
+      )
+    }
   }
 }
