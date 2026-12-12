@@ -77,6 +77,8 @@ sealed interface ParsedLessonBlock {
     val drawableName: String,
     val caption: String,
     val altText: String,
+    val assetId: String = "",
+    val mimeType: String = "",
   ) : ParsedLessonBlock
 
   data class Unsupported(
@@ -150,10 +152,10 @@ object LessonContentBlockParser {
   ): ParsedLessonBlock {
     val normalizedType = entity.blockType.trim().lowercase()
     val usePersian = language == AppLanguage.PERSIAN
-    val body = if (usePersian && entity.bodyTextFa.isNotBlank()) {
-      entity.bodyTextFa.trim()
+    val body = if (usePersian) {
+      entity.bodyTextFa.trim().ifBlank { entity.bodyText.trim() }
     } else {
-      entity.bodyText.trim()
+      entity.bodyText.trim().ifBlank { entity.bodyTextFa.trim() }
     }
 
     val metadataResult = parseMetadataObject(entity.metadataJson)
@@ -327,8 +329,17 @@ object LessonContentBlockParser {
     meta: JsonObject?,
     usePersian: Boolean,
   ): ParsedLessonBlock {
+    val assetId = meta?.string("asset_id")
+      ?.ifBlank { meta.string("assetId") }
+      .orEmpty()
+
+    val mimeType = meta?.string("mime_type")
+      ?.ifBlank { meta.string("mimeType") }
+      .orEmpty()
+
     val assetPath = meta?.string("asset_path")
       ?.ifBlank { meta.string("assetPath") }
+      ?.ifBlank { meta.string("path") }
       ?.ifBlank { meta.string("src") }
       ?.ifBlank { body }
       ?: body
@@ -353,7 +364,10 @@ object LessonContentBlockParser {
       lowerAsset.startsWith("data:") ||
       assetPath.contains("..") ||
       assetPath.contains("\\") ||
-      assetPath.trim().startsWith("/")
+      assetPath.trim().startsWith("/") ||
+      assetId.contains("..") ||
+      assetId.contains("/") ||
+      assetId.contains("\\")
     if (hasUnsafeSchemeOrPath) {
       return ParsedLessonBlock.Malformed(
         contentId = contentId,
@@ -362,7 +376,7 @@ object LessonContentBlockParser {
       )
     }
 
-    if (assetPath.isBlank() && drawableName.isBlank()) {
+    if (assetPath.isBlank() && assetId.isBlank() && drawableName.isBlank()) {
       return ParsedLessonBlock.Malformed(
         contentId = contentId,
         rawBlockType = rawBlockType,
@@ -376,6 +390,8 @@ object LessonContentBlockParser {
       drawableName = drawableName.trim(),
       caption = caption,
       altText = altText,
+      assetId = assetId.trim(),
+      mimeType = mimeType.trim(),
     )
   }
 
@@ -407,11 +423,9 @@ object LessonContentBlockParser {
 
   private fun localizedMetaString(meta: JsonObject?, baseKey: String, usePersian: Boolean): String {
     if (meta == null) return ""
-    if (usePersian) {
-      val faVal = meta.string("${baseKey}_fa").ifBlank { meta.string("${baseKey}Fa") }
-      if (faVal.isNotBlank()) return faVal
-    }
-    return meta.string(baseKey)
+    val primary = meta.string(baseKey)
+    val persian = meta.string("${baseKey}_fa").ifBlank { meta.string("${baseKey}Fa") }
+    return if (usePersian) persian.ifBlank { primary } else primary.ifBlank { persian }
   }
 
   private fun localizedMetaStringList(
@@ -420,11 +434,9 @@ object LessonContentBlockParser {
     usePersian: Boolean,
   ): List<String> {
     if (meta == null) return emptyList()
-    if (usePersian) {
-      val faList = meta.stringList("${baseKey}_fa").ifEmpty { meta.stringList("${baseKey}Fa") }
-      if (faList.isNotEmpty()) return faList
-    }
-    return meta.stringList(baseKey)
+    val primary = meta.stringList(baseKey)
+    val persian = meta.stringList("${baseKey}_fa").ifEmpty { meta.stringList("${baseKey}Fa") }
+    return if (usePersian) persian.ifEmpty { primary } else primary.ifEmpty { persian }
   }
 
   private fun localizedMetaRows(
@@ -433,11 +445,9 @@ object LessonContentBlockParser {
     usePersian: Boolean,
   ): List<List<String>> {
     if (meta == null) return emptyList()
-    if (usePersian) {
-      val faRows = meta.rowsList("${baseKey}_fa").ifEmpty { meta.rowsList("${baseKey}Fa") }
-      if (faRows.isNotEmpty()) return faRows
-    }
-    return meta.rowsList(baseKey)
+    val primary = meta.rowsList(baseKey)
+    val persian = meta.rowsList("${baseKey}_fa").ifEmpty { meta.rowsList("${baseKey}Fa") }
+    return if (usePersian) persian.ifEmpty { primary } else primary.ifEmpty { persian }
   }
 
   private fun JsonObject.string(key: String): String =

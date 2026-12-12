@@ -259,10 +259,12 @@ fun DashboardScreen(
         }
       } else {
         val activeLessonId = metrics.continueLessonId
-        val continueTitle = if (lang == AppLanguage.PERSIAN && !metrics.continueLessonTitleFa.isNullOrBlank()) {
-          metrics.continueLessonTitleFa
+        val primaryTitle = metrics.continueLessonTitle?.takeIf { it.isNotBlank() }
+        val persianTitle = metrics.continueLessonTitleFa?.takeIf { it.isNotBlank() }
+        val continueTitle = if (lang == AppLanguage.PERSIAN) {
+          persianTitle ?: primaryTitle ?: activeLessonId
         } else {
-          metrics.continueLessonTitle ?: activeLessonId
+          primaryTitle ?: persianTitle ?: activeLessonId
         }
         val actionDesc = if (metrics.continueLessonStatus == LessonProgressStatus.AVAILABLE) {
           strings.lessonOverviewStartReadingAction

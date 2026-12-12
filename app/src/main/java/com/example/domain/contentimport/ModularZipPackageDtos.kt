@@ -1,16 +1,142 @@
 package com.example.domain.contentimport
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
-@Serializable
+object FlexibleLocalizedTextSerializer : KSerializer<LocalizedTextDto> {
+  override val descriptor: SerialDescriptor = buildClassSerialDescriptor("LocalizedTextDto")
+
+  override fun deserialize(decoder: Decoder): LocalizedTextDto {
+    val jsonDecoder = decoder as? JsonDecoder
+      ?: throw SerializationException("FlexibleLocalizedTextSerializer requires JSON input.")
+    return when (val element = jsonDecoder.decodeJsonElement()) {
+      is JsonPrimitive -> {
+        if (!element.isString) {
+          throw SerializationException("Expected string or {fa, en} object for localized text.")
+        }
+        LocalizedTextDto(fa = element.content, en = "")
+      }
+      is JsonObject -> {
+        element.keys.forEach { key ->
+          if (key != "fa" && key != "en") {
+            throw SerializationException("Unknown key '$key' in localized text object; only 'fa' and 'en' are allowed.")
+          }
+        }
+        val faEl = element["fa"]
+        val enEl = element["en"]
+        val fa = when (faEl) {
+          null -> ""
+          is JsonPrimitive -> {
+            if (!faEl.isString) throw SerializationException("Field 'fa' must be a string.")
+            faEl.content
+          }
+          else -> throw SerializationException("Field 'fa' must be a string.")
+        }
+        val en = when (enEl) {
+          null -> ""
+          is JsonPrimitive -> {
+            if (!enEl.isString) throw SerializationException("Field 'en' must be a string.")
+            enEl.content
+          }
+          else -> throw SerializationException("Field 'en' must be a string.")
+        }
+        LocalizedTextDto(fa = fa, en = en)
+      }
+      else -> throw SerializationException("Expected string or {fa, en} object for localized text.")
+    }
+  }
+
+  override fun serialize(encoder: Encoder, value: LocalizedTextDto) {
+    val jsonEncoder = encoder as? JsonEncoder
+      ?: throw SerializationException("FlexibleLocalizedTextSerializer requires JSON output.")
+    jsonEncoder.encodeJsonElement(
+      buildJsonObject {
+        put("fa", value.fa)
+        put("en", value.en)
+      }
+    )
+  }
+}
+
+object FlexibleLocalizedListSerializer : KSerializer<LocalizedListDto> {
+  override val descriptor: SerialDescriptor = buildClassSerialDescriptor("LocalizedListDto")
+
+  override fun deserialize(decoder: Decoder): LocalizedListDto {
+    val jsonDecoder = decoder as? JsonDecoder
+      ?: throw SerializationException("FlexibleLocalizedListSerializer requires JSON input.")
+    return when (val element = jsonDecoder.decodeJsonElement()) {
+      is JsonArray -> {
+        val faItems = element.map { item ->
+          val prim = item as? JsonPrimitive
+            ?: throw SerializationException("Localized string list array must contain string primitives only.")
+          if (!prim.isString) {
+            throw SerializationException("Localized string list array must contain strings only.")
+          }
+          prim.content
+        }
+        LocalizedListDto(fa = faItems, en = emptyList())
+      }
+      is JsonObject -> {
+        element.keys.forEach { key ->
+          if (key != "fa" && key != "en") {
+            throw SerializationException("Unknown key '$key' in localized list object; only 'fa' and 'en' are allowed.")
+          }
+        }
+        val faItems = decodeStringArray(element["fa"], "fa")
+        val enItems = decodeStringArray(element["en"], "en")
+        LocalizedListDto(fa = faItems, en = enItems)
+      }
+      else -> throw SerializationException("Expected string array or {fa, en} object for localized list.")
+    }
+  }
+
+  private fun decodeStringArray(el: JsonElement?, fieldName: String): List<String> {
+    if (el == null) return emptyList()
+    val arr = el as? JsonArray
+      ?: throw SerializationException("Field '$fieldName' must be a JSON array of strings.")
+    return arr.map { item ->
+      val prim = item as? JsonPrimitive
+        ?: throw SerializationException("Field '$fieldName' must contain string primitives only.")
+      if (!prim.isString) {
+        throw SerializationException("Field '$fieldName' must contain strings only.")
+      }
+      prim.content
+    }
+  }
+
+  override fun serialize(encoder: Encoder, value: LocalizedListDto) {
+    val jsonEncoder = encoder as? JsonEncoder
+      ?: throw SerializationException("FlexibleLocalizedListSerializer requires JSON output.")
+    jsonEncoder.encodeJsonElement(
+      buildJsonObject {
+        put("fa", kotlinx.serialization.json.buildJsonArray { value.fa.forEach { add(JsonPrimitive(it)) } })
+        put("en", kotlinx.serialization.json.buildJsonArray { value.en.forEach { add(JsonPrimitive(it)) } })
+      }
+    )
+  }
+}
+
+@Serializable(with = FlexibleLocalizedTextSerializer::class)
 data class LocalizedTextDto(
   val fa: String = "",
   val en: String = "",
 )
 
-@Serializable
+@Serializable(with = FlexibleLocalizedListSerializer::class)
 data class LocalizedListDto(
   val fa: List<String> = emptyList(),
   val en: List<String> = emptyList(),
@@ -55,16 +181,21 @@ data class ManifestCourseStructureDto(
 
 @Serializable
 data class ManifestAssetDescriptorDto(
+  val assetId: String = "",
   val path: String = "",
   val file: String = "",
+  val mimeType: String = "",
   val sha256: String = "",
+  val sizeBytes: Long? = null,
   val byteSize: Long? = null,
+  val usedBy: List<String> = emptyList(),
   val required: Boolean = true,
 )
 
 @Serializable
 data class ModularManifestDto(
   val schemaVersion: Int = 0,
+  val packageType: String? = null,
   val packageId: String = "",
   val packageKey: String = "",
   val versionCode: Int = 0,
@@ -86,6 +217,7 @@ data class ModularManifestDto(
   val iconKey: String = "school",
   val isPublished: Boolean = true,
   val isCompleteCourse: Boolean? = null,
+  val moduleCount: Int? = null,
   val stages: List<ManifestStageDto> = emptyList(),
   val courseStructure: ManifestCourseStructureDto? = null,
   val modules: List<ManifestModuleRefDto> = emptyList(),
@@ -165,6 +297,10 @@ data class ModularBlockDto(
   val steps: LocalizedListDto? = null,
   val caption: LocalizedTextDto? = null,
   val alt: LocalizedTextDto? = null,
+  val altText: LocalizedTextDto? = null,
+  val assetId: String? = null,
+  val path: String? = null,
+  val mimeType: String? = null,
   val assetPath: String? = null,
   @SerialName("asset_path")
   val assetPathSnake: String? = null,

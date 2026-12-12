@@ -139,12 +139,16 @@ internal fun PackageUpdateDiffCard(
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         interestingEntries.take(previewCap).forEach { entry ->
           val (accent, container) = diffColors(entry.changeType)
-          val titleText = if (language == AppLanguage.PERSIAN && entry.titleFa.isNotBlank()) {
-            entry.titleFa
+          val titleText = if (language == AppLanguage.PERSIAN) {
+            entry.titleFa.ifBlank { entry.titleEn }
           } else {
-            entry.titleEn
+            entry.titleEn.ifBlank { entry.titleFa }
           }
-          val summaryText = if (language == AppLanguage.PERSIAN) entry.summaryFa else entry.summaryEn
+          val summaryText = if (language == AppLanguage.PERSIAN) {
+            entry.summaryFa.ifBlank { entry.summaryEn }
+          } else {
+            entry.summaryEn.ifBlank { entry.summaryFa }
+          }
           Column(
             modifier = Modifier
               .fillMaxWidth()

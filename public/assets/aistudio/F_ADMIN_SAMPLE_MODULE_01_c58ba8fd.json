@@ -1,0 +1,1401 @@
+{
+  "schemaVersion": 2,
+  "courseId": "f_admin_instagram_mastery",
+  "moduleId": "M01",
+  "moduleVersion": 1,
+  "order": 1,
+  "title": "شناخت و تسلط بر اکوسیستم اینستاگرام",
+  "description": "بسته نمونه فنی برای آزمایش JSON فارسی و اتصال تصویر محلی.",
+  "learningStageId": "S01",
+  "learningObjectives": [
+    "شناخت اجزای پروفایل",
+    "ارزیابی وضوح پیام و هویت حساب"
+  ],
+  "prerequisites": [],
+  "chapters": [
+    {
+      "chapterId": "M01-C01",
+      "order": 1,
+      "title": "ساختار پروفایل و هویت حساب",
+      "description": "آشنایی با اجزای پروفایل.",
+      "learningObjectives": [
+        "شناخت اجزای پروفایل",
+        "نوشتن معرفی روشن"
+      ],
+      "estimatedMinutes": 60,
+      "lessons": [
+        {
+          "lessonId": "M01-C01-L01",
+          "order": 1,
+          "title": "کالبدشکافی یک پروفایل حرفه‌ای",
+          "estimatedMinutes": 35,
+          "difficulty": "professional_mastery",
+          "learningObjectives": [
+            "تشخیص نقش نام، شناسه، تصویر و معرفی"
+          ],
+          "sections": [
+            {
+              "sectionId": "M01-C01-L01-S01",
+              "order": 1,
+              "heading": "اجزای اصلی پروفایل",
+              "blocks": [
+                {
+                  "type": "paragraph",
+                  "text": "پروفایل نقطه تماس اولیه مخاطب با هویت حساب است. مخاطب باید سریع بفهمد این حساب متعلق به چه فرد یا مجموعه‌ای است، درباره چه موضوعی فعالیت می‌کند و چه ارزشی ارائه می‌دهد."
+                },
+                {
+                  "type": "bullet_list",
+                  "items": [
+                    "نام و شناسه قابل تشخیص",
+                    "تصویر پروفایل خوانا",
+                    "معرفی کوتاه و روشن",
+                    "راه ارتباطی یا لینک مرتبط"
+                  ]
+                },
+                {
+                  "type": "callout",
+                  "variant": "key_point",
+                  "text": "هر جزء پروفایل باید به یک پیام واحد کمک کند؛ زیبایی ظاهری بدون وضوح پیام کافی نیست."
+                },
+                {
+                  "type": "image",
+                  "assetId": "IMG-M01-PROFILE-001",
+                  "path": "assets/sample_instagram_profile.png",
+                  "mimeType": "image/png",
+                  "altText": "نمونه آموزشی پروفایل شبکه اجتماعی روی تلفن همراه",
+                  "caption": "بازسازی تصویری آموزشی؛ اسکرین‌شات رسمی اینستاگرام نیست."
+                },
+                {
+                  "type": "example",
+                  "title": "نمونه تحلیل",
+                  "content": "اگر نام، تصویر و معرفی موضوعات متفاوتی را القا کنند، مخاطب برای فهم هویت حساب مجبور به حدس‌زدن می‌شود."
+                },
+                {
+                  "type": "steps",
+                  "items": [
+                    "مخاطب هدف را مشخص کنید.",
+                    "ارزش اصلی حساب را بنویسید.",
+                    "اجزای پروفایل را با پیام مرکزی هماهنگ کنید."
+                  ]
+                }
+              ]
+            }
+          ],
+          "glossary": [
+            {
+              "termId": "M01-G-001",
+              "term": "ارزش پیشنهادی",
+              "definition": "دلیل مشخصی که توضیح می‌دهد مخاطب چه منفعتی از ارتباط با حساب می‌برد."
+            }
+          ],
+          "keyTakeaways": [
+            "پروفایل باید هویت و ارزش حساب را روشن کند.",
+            "هماهنگی اجزای پروفایل درک‌پذیری را افزایش می‌دهد."
+          ],
+          "practicalExercises": [
+            {
+              "exerciseId": "M01-C01-L01-EX01",
+              "title": "ممیزی پروفایل",
+              "instructions": [
+                "یک پروفایل را بررسی کنید.",
+                "سه اصلاح اولویت‌دار پیشنهاد دهید."
+              ],
+              "evaluationCriteria": [
+                "دقت تشخیص",
+                "قابلیت اجرای پیشنهادها"
+              ],
+              "maxScore": 100
+            }
+          ],
+          "references": [
+            {
+              "referenceId": "M01-REF-001",
+              "title": "Instagram Help Center",
+              "publisher": "Meta",
+              "url": "https://help.instagram.com/",
+              "sourceType": "official",
+              "accessedAt": "2026-12-12",
+              "notes": "برای قابلیت‌های جاری، مستندات رسمی هنگام تولید نهایی بازبینی شود."
+            }
+          ],
+          "assessment": {
+            "assessmentId": "M01-C01-L01-QZ",
+            "type": "lesson_quiz",
+            "questionCount": 20,
+            "difficultyDistribution": {
+              "easy": 4,
+              "medium": 6,
+              "difficult": 4,
+              "challenging": 6
+            },
+            "questions": [
+              {
+                "questionId": "M01-C01-L01-Q01",
+                "difficulty": "easy",
+                "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 1)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هویت و ارزش حساب"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "تعداد فایل‌های گوشی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "زمان آخرین ورود"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "رمز عبور مدیر"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q02",
+                "difficulty": "easy",
+                "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 2)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "فعال‌سازی آزمون‌ها"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تغییر رنگ رابط"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "افزایش خودکار بازدید"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q03",
+                "difficulty": "easy",
+                "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 3)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن مبهم و کلی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تکرار نام کاربری"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "فهرست طولانی هشتگ‌ها"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q04",
+                "difficulty": "easy",
+                "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 4)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "در اندازه کوچک قابل تشخیص است"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن طولانی دارد"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "هر روز تغییر می‌کند"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "جزئیات بسیار ریز دارد"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q05",
+                "difficulty": "medium",
+                "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 5)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هدایت به مقصد مرتبط"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "ساخت آزمون"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "افزایش وضوح عکس"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "تغییر رمز"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q06",
+                "difficulty": "medium",
+                "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 6)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هویت و ارزش حساب"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "تعداد فایل‌های گوشی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "زمان آخرین ورود"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "رمز عبور مدیر"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q07",
+                "difficulty": "medium",
+                "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 7)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "فعال‌سازی آزمون‌ها"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تغییر رنگ رابط"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "افزایش خودکار بازدید"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q08",
+                "difficulty": "medium",
+                "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 8)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن مبهم و کلی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تکرار نام کاربری"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "فهرست طولانی هشتگ‌ها"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q09",
+                "difficulty": "medium",
+                "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 9)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "در اندازه کوچک قابل تشخیص است"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن طولانی دارد"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "هر روز تغییر می‌کند"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "جزئیات بسیار ریز دارد"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q10",
+                "difficulty": "medium",
+                "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 10)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هدایت به مقصد مرتبط"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "ساخت آزمون"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "افزایش وضوح عکس"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "تغییر رمز"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q11",
+                "difficulty": "difficult",
+                "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 11)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هویت و ارزش حساب"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "تعداد فایل‌های گوشی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "زمان آخرین ورود"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "رمز عبور مدیر"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q12",
+                "difficulty": "difficult",
+                "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 12)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "فعال‌سازی آزمون‌ها"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تغییر رنگ رابط"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "افزایش خودکار بازدید"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q13",
+                "difficulty": "difficult",
+                "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 13)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن مبهم و کلی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تکرار نام کاربری"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "فهرست طولانی هشتگ‌ها"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q14",
+                "difficulty": "difficult",
+                "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 14)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "در اندازه کوچک قابل تشخیص است"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن طولانی دارد"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "هر روز تغییر می‌کند"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "جزئیات بسیار ریز دارد"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q15",
+                "difficulty": "challenging",
+                "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 15)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هدایت به مقصد مرتبط"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "ساخت آزمون"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "افزایش وضوح عکس"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "تغییر رمز"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q16",
+                "difficulty": "challenging",
+                "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 16)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هویت و ارزش حساب"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "تعداد فایل‌های گوشی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "زمان آخرین ورود"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "رمز عبور مدیر"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q17",
+                "difficulty": "challenging",
+                "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 17)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "فعال‌سازی آزمون‌ها"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تغییر رنگ رابط"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "افزایش خودکار بازدید"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+              },
+              {
+                "questionId": "M01-C01-L01-Q18",
+                "difficulty": "challenging",
+                "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 18)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن مبهم و کلی"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "تکرار نام کاربری"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "فهرست طولانی هشتگ‌ها"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q19",
+                "difficulty": "challenging",
+                "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 19)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "در اندازه کوچک قابل تشخیص است"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "متن طولانی دارد"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "هر روز تغییر می‌کند"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "جزئیات بسیار ریز دارد"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+              },
+              {
+                "questionId": "M01-C01-L01-Q20",
+                "difficulty": "challenging",
+                "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 20)",
+                "options": [
+                  {
+                    "optionId": "A",
+                    "text": "هدایت به مقصد مرتبط"
+                  },
+                  {
+                    "optionId": "B",
+                    "text": "ساخت آزمون"
+                  },
+                  {
+                    "optionId": "C",
+                    "text": "افزایش وضوح عکس"
+                  },
+                  {
+                    "optionId": "D",
+                    "text": "تغییر رمز"
+                  }
+                ],
+                "correctOptionId": "A",
+                "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+              }
+            ]
+          }
+        }
+      ],
+      "chapterExam": {
+        "assessmentId": "M01-C01-EXAM",
+        "type": "chapter_exam",
+        "questionCount": 30,
+        "difficultyDistribution": {
+          "easy": 6,
+          "medium": 9,
+          "difficult": 6,
+          "challenging": 9
+        },
+        "questions": [
+          {
+            "questionId": "M01-C01-EX-Q01",
+            "difficulty": "easy",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 1)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q02",
+            "difficulty": "easy",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 2)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q03",
+            "difficulty": "easy",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 3)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q04",
+            "difficulty": "easy",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 4)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q05",
+            "difficulty": "easy",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 5)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q06",
+            "difficulty": "easy",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 6)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q07",
+            "difficulty": "medium",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 7)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q08",
+            "difficulty": "medium",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 8)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q09",
+            "difficulty": "medium",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 9)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q10",
+            "difficulty": "medium",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 10)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q11",
+            "difficulty": "medium",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 11)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q12",
+            "difficulty": "medium",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 12)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q13",
+            "difficulty": "medium",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 13)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q14",
+            "difficulty": "medium",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 14)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q15",
+            "difficulty": "medium",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 15)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q16",
+            "difficulty": "difficult",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 16)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q17",
+            "difficulty": "difficult",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 17)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q18",
+            "difficulty": "difficult",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 18)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q19",
+            "difficulty": "difficult",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 19)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q20",
+            "difficulty": "difficult",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 20)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q21",
+            "difficulty": "difficult",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 21)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q22",
+            "difficulty": "challenging",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 22)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q23",
+            "difficulty": "challenging",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 23)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q24",
+            "difficulty": "challenging",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 24)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q25",
+            "difficulty": "challenging",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 25)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q26",
+            "difficulty": "challenging",
+            "prompt": "پروفایل باید در نگاه اول چه چیزی را روشن کند؟ (نمونه 26)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هویت و ارزش حساب"
+              },
+              {
+                "optionId": "B",
+                "text": "تعداد فایل‌های گوشی"
+              },
+              {
+                "optionId": "C",
+                "text": "زمان آخرین ورود"
+              },
+              {
+                "optionId": "D",
+                "text": "رمز عبور مدیر"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "پروفایل باید هویت و ارزش حساب را برای مخاطب روشن کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q27",
+            "difficulty": "challenging",
+            "prompt": "چرا شناسه کاربری ساده اهمیت دارد؟ (نمونه 27)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "جست‌وجو و به‌خاطر سپردن آسان‌تر"
+              },
+              {
+                "optionId": "B",
+                "text": "فعال‌سازی آزمون‌ها"
+              },
+              {
+                "optionId": "C",
+                "text": "تغییر رنگ رابط"
+              },
+              {
+                "optionId": "D",
+                "text": "افزایش خودکار بازدید"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "شناسه ساده پیدا کردن و معرفی حساب را آسان‌تر می‌کند."
+          },
+          {
+            "questionId": "M01-C01-EX-Q28",
+            "difficulty": "challenging",
+            "prompt": "معرفی کوتاه حرفه‌ای چه ویژگی‌ای دارد؟ (نمونه 28)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "موضوع فعالیت و ارزش پیشنهادی روشن"
+              },
+              {
+                "optionId": "B",
+                "text": "متن مبهم و کلی"
+              },
+              {
+                "optionId": "C",
+                "text": "تکرار نام کاربری"
+              },
+              {
+                "optionId": "D",
+                "text": "فهرست طولانی هشتگ‌ها"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "معرفی باید سریع توضیح دهد حساب چه می‌کند و چه ارزشی دارد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q29",
+            "difficulty": "challenging",
+            "prompt": "تصویر پروفایل مناسب چه ویژگی‌ای دارد؟ (نمونه 29)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "در اندازه کوچک قابل تشخیص است"
+              },
+              {
+                "optionId": "B",
+                "text": "متن طولانی دارد"
+              },
+              {
+                "optionId": "C",
+                "text": "هر روز تغییر می‌کند"
+              },
+              {
+                "optionId": "D",
+                "text": "جزئیات بسیار ریز دارد"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "تصویر پروفایل اغلب کوچک دیده می‌شود و باید ساده و خوانا باشد."
+          },
+          {
+            "questionId": "M01-C01-EX-Q30",
+            "difficulty": "challenging",
+            "prompt": "لینک پروفایل باید چه نقشی داشته باشد؟ (نمونه 30)",
+            "options": [
+              {
+                "optionId": "A",
+                "text": "هدایت به مقصد مرتبط"
+              },
+              {
+                "optionId": "B",
+                "text": "ساخت آزمون"
+              },
+              {
+                "optionId": "C",
+                "text": "افزایش وضوح عکس"
+              },
+              {
+                "optionId": "D",
+                "text": "تغییر رمز"
+              }
+            ],
+            "correctOptionId": "A",
+            "explanation": "لینک باید مسیر اقدام مرتبطی برای مخاطب فراهم کند."
+          }
+        ]
+      }
+    }
+  ]
+}

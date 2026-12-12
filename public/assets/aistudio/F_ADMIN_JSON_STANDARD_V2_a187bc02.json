@@ -1,0 +1,353 @@
+{
+  "standard": {
+    "name": "F ADMIN Canonical Course JSON and ZIP Standard",
+    "specId": "f_admin_course_package",
+    "specVersion": "2.0.0",
+    "schemaVersion": 2,
+    "languagePolicy": "fa-only learner content",
+    "purpose": "مرجع قطعی تولید، اعتبارسنجی، بسته‌بندی و ورود محتوای دوره F ADMIN.",
+    "compatibilityDirective": "AI Studio ابتدا DTOها، serializerها، mapper، validatorها و Room را بررسی کند؛ سپس این قرارداد را با کمترین تغییر سازگار پیاده‌سازی کند. هیچ تغییر ناسازگار یا بازنویسی غیرضروری انجام نشود.",
+    "importantChange": "محتوای آموزشی فقط فارسی است؛ انگلیسی صرفاً زبان رابط کاربری است و فیلد انگلیسی برای محتوای درس لازم نیست."
+  },
+  "packageTypes": {
+    "module_package": "ZIP مستقل شامل دقیقاً یک ماژول.",
+    "full_course_package": "ZIP تجمیعی شامل هر ۱۲ ماژول."
+  },
+  "zipLayout": {
+    "module_package": [
+      "manifest.json",
+      "modules/module_XX.json",
+      "assets/..."
+    ],
+    "full_course_package": [
+      "manifest.json",
+      "modules/module_01.json تا module_12.json",
+      "assets/..."
+    ],
+    "rules": [
+      "manifest.json نقطه شروع است.",
+      "مسیرها نسبی و با / هستند؛ مسیر مطلق و .. ممنوع است.",
+      "هر ماژول فایل JSON مستقل دارد.",
+      "تصاویر فایل جداگانه در assets هستند؛ Base64 داخل JSON ممنوع است.",
+      "هر تصویر با assetId و path در JSON و manifest معرفی می‌شود.",
+      "SHA-256 تمام JSONها و تصاویر در manifest ثبت و بررسی می‌شود.",
+      "module_package دقیقاً یک ماژول و full_course_package دقیقاً ۱۲ ماژول M01 تا M12 دارد.",
+      "Importer باید هر دو نوع بسته را بپذیرد؛ شرط ۱۲ ماژول فقط برای بسته تجمیعی اعمال شود."
+    ]
+  },
+  "manifestExample": {
+    "schemaVersion": 2,
+    "packageType": "module_package",
+    "packageId": "f_admin_module_M01_sample",
+    "packageKey": "f_admin_curriculum",
+    "versionCode": 1,
+    "versionName": "1.0.0-sample",
+    "minSupportedAppVersion": "1.0.0",
+    "title": "بسته آزمایشی ماژول ۱",
+    "description": "نمونه فنی برای آزمایش ورود یک ماژول به همراه تصویر محلی.",
+    "courseId": "f_admin_instagram_mastery",
+    "courseVersion": "1.0.0",
+    "moduleCount": 1,
+    "modules": [
+      {
+        "moduleId": "M01",
+        "order": 1,
+        "file": "modules/module_01.json",
+        "version": 1,
+        "sha256": "c58ba8fd9907dd0a43401c95012a72c6dbe1257c9248fd90a35af14d177c384f",
+        "required": true
+      }
+    ],
+    "assets": [
+      {
+        "assetId": "IMG-M01-PROFILE-001",
+        "file": "assets/sample_instagram_profile.png",
+        "mimeType": "image/png",
+        "sizeBytes": 2015363,
+        "sha256": "90585d1d7f3b9f24fdf1ddd1b8885bf743afd758b5fb4e5f886c0ef50d453391",
+        "usedBy": [
+          "M01-C01-L01-S01"
+        ]
+      }
+    ]
+  },
+  "moduleSchemaExample": {
+    "schemaVersion": 2,
+    "courseId": "f_admin_instagram_mastery",
+    "moduleId": "M01",
+    "moduleVersion": 1,
+    "order": 1,
+    "title": "عنوان فارسی",
+    "description": "توضیح فارسی",
+    "learningStageId": "S01",
+    "learningObjectives": [
+      "هدف"
+    ],
+    "prerequisites": [],
+    "chapters": [
+      {
+        "chapterId": "M01-C01",
+        "order": 1,
+        "title": "عنوان فصل",
+        "description": "توضیح",
+        "learningObjectives": [
+          "هدف فصل"
+        ],
+        "estimatedMinutes": 60,
+        "lessons": [
+          {
+            "lessonId": "M01-C01-L01",
+            "order": 1,
+            "title": "عنوان درس",
+            "estimatedMinutes": 35,
+            "difficulty": "professional_mastery",
+            "learningObjectives": [
+              "هدف درس"
+            ],
+            "sections": [
+              {
+                "sectionId": "M01-C01-L01-S01",
+                "order": 1,
+                "heading": "عنوان بخش",
+                "blocks": [
+                  {
+                    "type": "paragraph",
+                    "text": "متن فارسی"
+                  },
+                  {
+                    "type": "bullet_list",
+                    "items": [
+                      "مورد"
+                    ]
+                  },
+                  {
+                    "type": "numbered_list",
+                    "items": [
+                      "مرحله"
+                    ]
+                  },
+                  {
+                    "type": "callout",
+                    "variant": "key_point",
+                    "text": "نکته"
+                  },
+                  {
+                    "type": "table",
+                    "columns": [
+                      "ستون"
+                    ],
+                    "rows": [
+                      [
+                        "مقدار"
+                      ]
+                    ]
+                  },
+                  {
+                    "type": "example",
+                    "title": "مثال",
+                    "content": "متن"
+                  },
+                  {
+                    "type": "case_study",
+                    "title": "مطالعه موردی",
+                    "scenario": "سناریو",
+                    "analysis": "تحلیل"
+                  },
+                  {
+                    "type": "quote",
+                    "text": "نقل قول",
+                    "attribution": "منبع"
+                  },
+                  {
+                    "type": "steps",
+                    "items": [
+                      "گام"
+                    ]
+                  },
+                  {
+                    "type": "image",
+                    "assetId": "IMG-ID",
+                    "path": "assets/example.png",
+                    "mimeType": "image/png",
+                    "altText": "توضیح",
+                    "caption": "شرح"
+                  }
+                ]
+              }
+            ],
+            "glossary": [
+              {
+                "termId": "G001",
+                "term": "اصطلاح",
+                "definition": "تعریف فارسی"
+              }
+            ],
+            "keyTakeaways": [
+              "نکته"
+            ],
+            "practicalExercises": [
+              {
+                "exerciseId": "EX01",
+                "title": "تمرین",
+                "instructions": [
+                  "دستور"
+                ],
+                "evaluationCriteria": [
+                  "معیار"
+                ],
+                "maxScore": 100
+              }
+            ],
+            "references": [
+              {
+                "referenceId": "REF001",
+                "title": "عنوان منبع",
+                "publisher": "ناشر",
+                "url": "https://example.com",
+                "sourceType": "official",
+                "accessedAt": "YYYY-MM-DD",
+                "notes": "یادداشت"
+              }
+            ],
+            "assessment": {
+              "assessmentId": "QZ01",
+              "type": "lesson_quiz",
+              "questionCount": 20,
+              "difficultyDistribution": {
+                "easy": 4,
+                "medium": 6,
+                "difficult": 4,
+                "challenging": 6
+              },
+              "questions": [
+                {
+                  "questionId": "Q01",
+                  "difficulty": "easy",
+                  "prompt": "سؤال فارسی",
+                  "options": [
+                    {
+                      "optionId": "A",
+                      "text": "گزینه الف"
+                    },
+                    {
+                      "optionId": "B",
+                      "text": "گزینه ب"
+                    },
+                    {
+                      "optionId": "C",
+                      "text": "گزینه ج"
+                    },
+                    {
+                      "optionId": "D",
+                      "text": "گزینه د"
+                    }
+                  ],
+                  "correctOptionId": "A",
+                  "explanation": "توضیح فارسی"
+                }
+              ]
+            }
+          }
+        ],
+        "chapterExam": {
+          "assessmentId": "EXAM01",
+          "type": "chapter_exam",
+          "questionCount": 30,
+          "difficultyDistribution": {
+            "easy": 6,
+            "medium": 9,
+            "difficult": 6,
+            "challenging": 9
+          },
+          "questions": []
+        }
+      }
+    ]
+  },
+  "supportedBlockTypes": [
+    "paragraph",
+    "bullet_list",
+    "numbered_list",
+    "callout",
+    "table",
+    "example",
+    "case_study",
+    "quote",
+    "steps",
+    "image"
+  ],
+  "imageContract": {
+    "storage": "فایل مستقل در ZIP، نه Base64.",
+    "requiredFields": [
+      "assetId",
+      "path",
+      "mimeType",
+      "altText",
+      "caption"
+    ],
+    "allowedMimeTypes": [
+      "image/png",
+      "image/jpeg",
+      "image/webp"
+    ],
+    "offline": "پس از Import در فضای خصوصی پایدار ذخیره شود و با assetId قابل بازیابی باشد.",
+    "missingAsset": "تصویر الزامی مفقود یا hash نامعتبر باعث رد کامل بسته شود؛ اپ نباید کرش کند."
+  },
+  "assessmentRules": {
+    "lessonQuiz": {
+      "questionCount": 20,
+      "difficultyDistribution": {
+        "easy": 4,
+        "medium": 6,
+        "difficult": 4,
+        "challenging": 6
+      },
+      "optionsPerQuestion": 4,
+      "correctAnswersPerQuestion": 1
+    },
+    "chapterExam": {
+      "questionCount": 30,
+      "difficultyDistribution": {
+        "easy": 6,
+        "medium": 9,
+        "difficult": 6,
+        "challenging": 9
+      },
+      "optionsPerQuestion": 4,
+      "correctAnswersPerQuestion": 1
+    }
+  },
+  "securityAndImport": {
+    "preserveExistingLimits": true,
+    "maxArchiveBytes": 20971520,
+    "maxTotalUncompressedBytes": 52428800,
+    "maxEntryCount": 256,
+    "maxSingleJsonBytes": 10485760,
+    "maxCompressionRatio": 100,
+    "reject": [
+      "Zip Slip",
+      "path traversal",
+      "absolute paths",
+      "symlinks",
+      "encrypted entries",
+      "unsupported extensions",
+      "duplicate IDs",
+      "missing assets",
+      "unlisted files",
+      "hash mismatch",
+      "invalid UTF-8"
+    ],
+    "atomicImport": true,
+    "preserveLearnerProgress": true,
+    "keepLegacySingleJsonImport": true,
+    "offlineOnly": true
+  },
+  "productionRules": [
+    "تمام محتوای آموزشی فقط فارسی باشد.",
+    "سؤال یا متن تکراری برای پرکردن تعداد تولید نشود.",
+    "شناسه‌ها در به‌روزرسانی‌های سازگار ثابت بمانند.",
+    "هر تصویر هدف آموزشی، شرح فارسی و ارجاع معتبر داشته باشد.",
+    "تصاویر بازسازی‌شده از رابط اینستاگرام با برچسب بازسازی آموزشی مشخص شوند.",
+    "هر ماژول ZIP مستقل داشته باشد؛ بسته سیزدهم تجمیع هر ۱۲ ماژول باشد."
+  ]
+}

@@ -70,7 +70,7 @@ import com.example.ui.theme.LocalFAdminSpacing
 import com.example.ui.theme.LocalFAdminStrings
 
 internal fun localizedText(lang: AppLanguage, primary: String, persian: String): String =
-  if (lang == AppLanguage.PERSIAN && persian.isNotBlank()) persian else primary
+  if (lang == AppLanguage.PERSIAN) persian.ifBlank { primary } else primary.ifBlank { persian }
 
 internal fun statusLabel(status: LessonProgressStatus, strings: FAdminStrings): String =
   when (status) {

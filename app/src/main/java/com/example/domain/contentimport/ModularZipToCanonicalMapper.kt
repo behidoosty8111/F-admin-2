@@ -43,10 +43,14 @@ internal object ModularZipToCanonicalMapper {
     resolvedStages: List<ManifestStageDto>,
     parsedModules: List<ModularCourseModuleDto>,
     availableAssets: Map<String, ExtractedZipAssetEntry>,
+    validatedAssets: ValidatedManifestAssets = ValidatedManifestAssets(emptyMap(), emptyMap()),
     preDiagnostics: List<ImportValidationDiagnostic>,
   ): ModularMappingResult {
     val diagnostics = preDiagnostics.toMutableList()
+    val isPersianOnly = manifest.schemaVersion >= ZipPackageContract.SCHEMA_VERSION_2
     val seenSectionIds = mutableSetOf<String>()
+    val seenLessonIds = mutableSetOf<String>()
+    val seenBlockIds = mutableSetOf<String>()
     val seenGlossaryTermIds = mutableSetOf<String>()
     val seenReferenceIds = mutableSetOf<String>()
     val availableAssetPathsLower = availableAssets.keys.associateBy { it.lowercase(Locale.US) }
@@ -56,22 +60,24 @@ internal object ModularZipToCanonicalMapper {
 
     parsedModules.sortedBy { it.order }.forEachIndexed { modIdx, mod ->
       val mPath = "modules[${modIdx}](${mod.moduleId})"
-      requireBilingualPair(
+      requireLocalizedText(
         text = mod.title,
         path = "$mPath.title",
         labelEn = "Module '${mod.moduleId}' title",
         labelFa = "عنوان ماژول «${mod.moduleId}»",
+        isPersianOnly = isPersianOnly,
         diagnostics = diagnostics,
       )
       stageIdByModuleId[mod.moduleId] = mod.learningStageId.trim().ifBlank { "S01" }
 
       val chapters = mod.chapters.sortedBy { it.order }.mapIndexed { chIdx, chapter ->
         val chPath = "$mPath.chapters[$chIdx]"
-        requireBilingualPair(
+        requireLocalizedText(
           text = chapter.title,
           path = "$chPath.title",
           labelEn = "Chapter '${chapter.chapterId}' title",
           labelFa = "عنوان فصل «${chapter.chapterId}»",
+          isPersianOnly = isPersianOnly,
           diagnostics = diagnostics,
         )
         if (chapter.order < 1) {
@@ -85,13 +91,20 @@ internal object ModularZipToCanonicalMapper {
 
         val lessons = chapter.lessons.sortedBy { it.order }.mapIndexed { lsnIdx, lesson ->
           val lsnPath = "$chPath.lessons[$lsnIdx]"
+          val lId = lesson.lessonId.trim()
+          if (lId.isNotEmpty()) {
+            seenLessonIds += lId
+          }
           mapLesson(
             lesson = lesson,
             lsnPath = lsnPath,
+            isPersianOnly = isPersianOnly,
             seenSectionIds = seenSectionIds,
+            seenBlockIds = seenBlockIds,
             seenGlossaryTermIds = seenGlossaryTermIds,
             seenReferenceIds = seenReferenceIds,
             availableAssetPathsLower = availableAssetPathsLower,
+            validatedAssets = validatedAssets,
             diagnostics = diagnostics,
           )
         }
@@ -102,6 +115,7 @@ internal object ModularZipToCanonicalMapper {
             expectedKind = AssessmentType.CHAPTER_EXAM,
             path = "$chPath.chapterExam",
             defaultSortOrder = lessons.size + 1,
+            isPersianOnly = isPersianOnly,
             diagnostics = diagnostics,
           )
         }
@@ -174,11 +188,30 @@ internal object ModularZipToCanonicalMapper {
       courses = listOf(course),
     )
 
+    if (isPersianOnly && validatedAssets.descriptorsByPath.isNotEmpty()) {
+      val knownTargetIds = seenSectionIds + seenLessonIds + seenBlockIds
+      validatedAssets.descriptorsByPath.values.forEach { asset ->
+        asset.usedBy.forEach { targetId ->
+          if (targetId !in knownTargetIds) {
+            diagnostics += errorDiag(
+              code = "UNKNOWN_ASSET_USED_BY_REFERENCE",
+              path = "manifest.json.assets[${asset.assetId}].usedBy",
+              messageEn = "Asset '${asset.assetId}' usedBy reference '$targetId' was not found among module sections/lessons.",
+              messageFa = "ارجاع usedBy با شناسه «$targetId» برای تصویر «${asset.assetId}» در بخش‌ها یا درس‌های ماژول یافت نشد.",
+            )
+          }
+        }
+      }
+    }
+
     val stagedAssets = availableAssets.values.map { asset ->
+      val declared = validatedAssets.descriptorsByPath[asset.entryPath]
       StagedPackageAsset(
         relativePath = asset.entryPath,
         sha256Checksum = asset.sha256Hex,
         bytes = asset.bytes,
+        assetId = declared?.assetId.orEmpty(),
+        mimeType = declared?.mimeType.orEmpty(),
       )
     }
 
@@ -268,18 +301,22 @@ internal object ModularZipToCanonicalMapper {
   private fun mapLesson(
     lesson: ModularLessonDto,
     lsnPath: String,
+    isPersianOnly: Boolean,
     seenSectionIds: MutableSet<String>,
+    seenBlockIds: MutableSet<String>,
     seenGlossaryTermIds: MutableSet<String>,
     seenReferenceIds: MutableSet<String>,
     availableAssetPathsLower: Map<String, String>,
+    validatedAssets: ValidatedManifestAssets,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ): LessonDto {
     val lsnId = lesson.lessonId.trim()
-    requireBilingualPair(
+    requireLocalizedText(
       text = lesson.title,
       path = "$lsnPath.title",
       labelEn = "Lesson '$lsnId' title",
       labelFa = "عنوان درس «$lsnId»",
+      isPersianOnly = isPersianOnly,
       diagnostics = diagnostics,
     )
     if (lesson.order < 1) {
@@ -315,11 +352,12 @@ internal object ModularZipToCanonicalMapper {
       }
 
       if (section.heading.en.isNotBlank() || section.heading.fa.isNotBlank()) {
-        requireBilingualPair(
+        requireLocalizedText(
           text = section.heading,
           path = "$secPath.heading",
           labelEn = "Section '$secId' heading",
           labelFa = "عنوان بخش «$secId»",
+          isPersianOnly = isPersianOnly,
           diagnostics = diagnostics,
         )
         contentBlocks += LessonContentBlockDto(
@@ -334,14 +372,19 @@ internal object ModularZipToCanonicalMapper {
 
       section.blocks.forEachIndexed { blkIdx, block ->
         val blkPath = "$secPath.blocks[$blkIdx]"
-        val contentId = block.blockId?.trim()?.takeIf { ContentPackageValidator.isValidIdentifier(it) }
-          ?: "${lsnId}__s${secIdx + 1}_b${blkIdx + 1}"
+        val explicitBlockId = block.blockId?.trim()?.takeIf { ContentPackageValidator.isValidIdentifier(it) }
+        if (explicitBlockId != null) {
+          seenBlockIds += explicitBlockId
+        }
+        val contentId = explicitBlockId ?: "${lsnId}__s${secIdx + 1}_b${blkIdx + 1}"
         val mappedBlock = mapBlock(
           contentId = contentId,
           block = block,
           blockPath = blkPath,
           sortOrder = blockSortOrder++,
+          isPersianOnly = isPersianOnly,
           availableAssetPathsLower = availableAssetPathsLower,
+          validatedAssets = validatedAssets,
           diagnostics = diagnostics,
         )
         contentBlocks += mappedBlock
@@ -370,17 +413,22 @@ internal object ModularZipToCanonicalMapper {
             messageFa = "شناسه واژه‌نامه تکراری «$termId» وجود دارد.",
           )
         }
-        requireBilingualPair(
+        requireLocalizedText(
           text = entry.definition,
           path = "$gPath.definition",
           labelEn = "Glossary '${entry.term}' definition",
           labelFa = "تعریف اصطلاح «${entry.term}»",
+          isPersianOnly = isPersianOnly,
           diagnostics = diagnostics,
         )
         val termLabelEn = entry.translation.en.trim().ifBlank { entry.term.trim() }
         val termLabelFa = entry.translation.fa.trim().ifBlank { entry.term.trim() }
-        glossaryEn += "$termLabelEn: ${entry.definition.en.trim()}"
-        glossaryFa += "$termLabelFa: ${entry.definition.fa.trim()}"
+        if (entry.definition.en.isNotBlank()) {
+          glossaryEn += "$termLabelEn: ${entry.definition.en.trim()}"
+        }
+        if (entry.definition.fa.isNotBlank()) {
+          glossaryFa += "$termLabelFa: ${entry.definition.fa.trim()}"
+        }
       }
       contentBlocks += LessonContentBlockDto(
         contentId = "${lsnId}__glossary",
@@ -388,7 +436,9 @@ internal object ModularZipToCanonicalMapper {
         bodyText = "",
         bodyTextFa = "",
         metadata = buildJsonObject {
-          put("title", "Glossary")
+          if (!isPersianOnly || glossaryEn.isNotEmpty()) {
+            put("title", "Glossary")
+          }
           put("title_fa", "واژه‌نامه")
           put("items", buildJsonArray { glossaryEn.forEach { add(JsonPrimitive(it)) } })
           put("items_fa", buildJsonArray { glossaryFa.forEach { add(JsonPrimitive(it)) } })
@@ -407,7 +457,9 @@ internal object ModularZipToCanonicalMapper {
         bodyText = "",
         bodyTextFa = "",
         metadata = buildJsonObject {
-          put("title", "Key Takeaways")
+          if (!isPersianOnly || takeawaysEn.isNotEmpty()) {
+            put("title", "Key Takeaways")
+          }
           put("title_fa", "جمع‌بندی و نکات کلیدی")
           put("items", buildJsonArray { takeawaysEn.forEach { add(JsonPrimitive(it)) } })
           put("items_fa", buildJsonArray { takeawaysFa.forEach { add(JsonPrimitive(it)) } })
@@ -445,7 +497,9 @@ internal object ModularZipToCanonicalMapper {
         val urlPart = ref.url.trim().takeIf { it.isNotEmpty() }?.let { " — $it" }.orEmpty()
         val noteEn = ref.notes.en.trim().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
         val noteFa = ref.notes.fa.trim().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
-        refEn += "$titlePart$publisherPart$typePart$accessedPart$urlPart$noteEn"
+        if (!isPersianOnly || noteEn.isNotEmpty()) {
+          refEn += "$titlePart$publisherPart$typePart$accessedPart$urlPart$noteEn"
+        }
         refFa += "$titlePart$publisherPart$typePart$accessedPart$urlPart$noteFa"
       }
       contentBlocks += LessonContentBlockDto(
@@ -454,7 +508,9 @@ internal object ModularZipToCanonicalMapper {
         bodyText = "",
         bodyTextFa = "",
         metadata = buildJsonObject {
-          put("title", "References & Sources")
+          if (!isPersianOnly || refEn.isNotEmpty()) {
+            put("title", "References & Sources")
+          }
           put("title_fa", "منابع و مراجع")
           put("items", buildJsonArray { refEn.forEach { add(JsonPrimitive(it)) } })
           put("items_fa", buildJsonArray { refFa.forEach { add(JsonPrimitive(it)) } })
@@ -497,6 +553,7 @@ internal object ModularZipToCanonicalMapper {
         expectedKind = AssessmentType.LESSON_ASSESSMENT,
         path = "$lsnPath.assessment",
         defaultSortOrder = 1,
+        isPersianOnly = isPersianOnly,
         diagnostics = diagnostics,
       )
     }
@@ -543,7 +600,9 @@ internal object ModularZipToCanonicalMapper {
     block: ModularBlockDto,
     blockPath: String,
     sortOrder: Int,
+    isPersianOnly: Boolean,
     availableAssetPathsLower: Map<String, String>,
+    validatedAssets: ValidatedManifestAssets,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ): LessonContentBlockDto {
     val rawType = block.type.trim().lowercase(Locale.US)
@@ -617,7 +676,7 @@ internal object ModularZipToCanonicalMapper {
         val colSrc = block.columns ?: block.headers ?: LocalizedListDto()
         val headersEn = colSrc.en.map { it.trim() }
         val headersFa = colSrc.fa.map { it.trim() }
-        val (rowsEn, rowsFa) = parseTableRows(block.rows)
+        val (rowsEn, rowsFa) = parseTableRows(block.rows, isPersianOnly = isPersianOnly)
         LessonContentBlockDto(
           contentId = contentId,
           blockType = "table",
@@ -713,41 +772,158 @@ internal object ModularZipToCanonicalMapper {
       }
 
       "image", "asset_image", "diagram" -> {
-        val rawAsset = (block.assetPathSnake ?: block.assetPath ?: block.src).orEmpty().trim()
+        val rawAssetId = block.assetId.orEmpty().trim()
+        val rawAsset = (block.path ?: block.assetPathSnake ?: block.assetPath ?: block.src).orEmpty().trim()
+        val rawMimeType = block.mimeType.orEmpty().trim().lowercase(Locale.US)
         val drawable = block.drawable.orEmpty().trim()
-        if (rawAsset.isNotEmpty()) {
-          if (ContentPackageValidator.hasProhibitedUriOrTraversal(rawAsset)) {
+
+        listOfNotNull(
+          block.path?.trim()?.takeIf { it.isNotEmpty() },
+          block.assetPathSnake?.trim()?.takeIf { it.isNotEmpty() },
+          block.assetPath?.trim()?.takeIf { it.isNotEmpty() },
+          block.src?.trim()?.takeIf { it.isNotEmpty() },
+        ).forEach { candidateRef ->
+          if (ContentPackageValidator.hasProhibitedUriOrTraversal(candidateRef)) {
             diagnostics += errorDiag(
               code = "UNSAFE_ASSET_REFERENCE",
-              path = "$blockPath.assetPath",
-              messageEn = "Asset reference '$rawAsset' uses a prohibited path or scheme.",
-              messageFa = "مسیر فایل «$rawAsset» نامعتبر یا ناامن است.",
+              path = "$blockPath.path",
+              messageEn = "Asset reference '$candidateRef' uses a prohibited path, URL, or Base64 data URI.",
+              messageFa = "مسیر فایل «$candidateRef» نامعتبر، اینترنتی یا از نوع Base64 ممنوعه است.",
             )
-          } else {
-            val normalizedAsset = rawAsset.removePrefix("assets://").trimStart('/')
-            val resolvedZipKey = availableAssetPathsLower[normalizedAsset.lowercase(Locale.US)]
-              ?: availableAssetPathsLower["assets/${normalizedAsset.lowercase(Locale.US)}"]
-            if (resolvedZipKey == null) {
-              diagnostics += errorDiag(
-                code = "MISSING_ZIP_ASSET",
-                path = "$blockPath.assetPath",
-                messageEn = "Referenced local image asset '$rawAsset' was not found inside the ZIP archive.",
-                messageFa = "فایل تصویر «$rawAsset» در پوشه assets آرشیو ZIP یافت نشد.",
-              )
-            }
           }
         }
+
+        var normalizedResolvedPath = rawAsset.removePrefix("assets://").trimStart('/').replace('\\', '/')
+        var resolvedAssetId = rawAssetId
+        var resolvedMimeType = rawMimeType
+
+        val hasValidPath = normalizedResolvedPath.isNotEmpty() &&
+          !ContentPackageValidator.hasProhibitedUriOrTraversal(rawAsset)
+        val candidateZipPath = if (hasValidPath) {
+          availableAssetPathsLower[normalizedResolvedPath.lowercase(Locale.US)]
+            ?: availableAssetPathsLower["assets/${normalizedResolvedPath.lowercase(Locale.US)}"]
+        } else {
+          null
+        }
+
+        val declaredById = rawAssetId.takeIf { it.isNotEmpty() }?.let { validatedAssets.descriptorsById[it] }
+        val declaredByPath = candidateZipPath?.let { validatedAssets.descriptorsByPath[it] }
+
+        if (isPersianOnly) {
+          if (!ContentPackageValidator.isValidIdentifier(rawAssetId)) {
+            diagnostics += errorDiag(
+              code = "MISSING_IMAGE_ASSET_ID",
+              path = "$blockPath.assetId",
+              messageEn = "Standard V2 image block requires a valid assetId.",
+              messageFa = "بلوک تصویر در استاندارد نسخه ۲ باید دارای assetId معتبر باشد.",
+            )
+          } else if (declaredById == null) {
+            diagnostics += errorDiag(
+              code = "MISSING_MANIFEST_ASSET_ID",
+              path = "$blockPath.assetId",
+              messageEn = "Image block assetId '$rawAssetId' is not declared in manifest.json.assets.",
+              messageFa = "شناسه تصویر «$rawAssetId» در فهرست assets مانیفست ثبت نشده است.",
+            )
+          }
+
+          if (rawAsset.isEmpty()) {
+            diagnostics += errorDiag(
+              code = "MISSING_IMAGE_PATH",
+              path = "$blockPath.path",
+              messageEn = "Standard V2 image block requires a relative asset path.",
+              messageFa = "بلوک تصویر در استاندارد نسخه ۲ باید دارای مسیر نسبی (path) باشد.",
+            )
+          } else if (hasValidPath && candidateZipPath == null) {
+            diagnostics += errorDiag(
+              code = "MISSING_ZIP_ASSET",
+              path = "$blockPath.path",
+              messageEn = "Referenced local image asset '$rawAsset' was not found inside the ZIP archive.",
+              messageFa = "فایل تصویر «$rawAsset» در پوشه assets آرشیو ZIP یافت نشد.",
+            )
+          }
+
+          if (declaredById != null && candidateZipPath != null &&
+            !declaredById.relativePath.equals(candidateZipPath, ignoreCase = true)
+          ) {
+            diagnostics += errorDiag(
+              code = "ASSET_ID_PATH_MISMATCH",
+              path = "$blockPath.path",
+              messageEn = "Image block assetId '$rawAssetId' maps to '${declaredById.relativePath}' in manifest, not '$rawAsset'.",
+              messageFa = "مسیر تصویر «$rawAsset» با مسیر ثبت‌شده برای شناسه «$rawAssetId» در manifest.json مطابقت ندارد.",
+            )
+          }
+
+          if (rawMimeType !in ZipPackageContract.V2_ALLOWED_IMAGE_MIME_TYPES) {
+            diagnostics += errorDiag(
+              code = "INVALID_IMAGE_MIME_TYPE",
+              path = "$blockPath.mimeType",
+              messageEn = "Standard V2 image block requires mimeType in ${ZipPackageContract.V2_ALLOWED_IMAGE_MIME_TYPES.joinToString(", ")}.",
+              messageFa = "بلوک تصویر در استاندارد نسخه ۲ باید دارای mimeType معتبر باشد.",
+            )
+          } else if (declaredById != null && declaredById.mimeType.isNotBlank() &&
+            !rawMimeType.equals(declaredById.mimeType, ignoreCase = true)
+          ) {
+            diagnostics += errorDiag(
+              code = "IMAGE_MIME_MISMATCH",
+              path = "$blockPath.mimeType",
+              messageEn = "Image block mimeType '$rawMimeType' does not match manifest mimeType '${declaredById.mimeType}'.",
+              messageFa = "نوع MIME بلوک تصویر با مقدار ثبت‌شده در manifest.json مطابقت ندارد.",
+            )
+          }
+        } else if (hasValidPath && candidateZipPath == null) {
+          diagnostics += errorDiag(
+            code = "MISSING_ZIP_ASSET",
+            path = "$blockPath.assetPath",
+            messageEn = "Referenced local image asset '$rawAsset' was not found inside the ZIP archive.",
+            messageFa = "فایل تصویر «$rawAsset» در پوشه assets آرشیو ZIP یافت نشد.",
+          )
+        }
+
+        if (candidateZipPath != null) {
+          normalizedResolvedPath = candidateZipPath
+        }
+        val resolvedDeclared = declaredByPath ?: declaredById
+        if (resolvedAssetId.isEmpty() && resolvedDeclared != null) {
+          resolvedAssetId = resolvedDeclared.assetId
+        }
+        if (resolvedMimeType.isEmpty() && resolvedDeclared != null) {
+          resolvedMimeType = resolvedDeclared.mimeType
+        }
+
         val capEn = block.caption?.en?.trim().orEmpty().ifBlank { block.text?.en?.trim().orEmpty() }
         val capFa = block.caption?.fa?.trim().orEmpty().ifBlank { block.text?.fa?.trim().orEmpty() }
-        val altEn = block.alt?.en?.trim().orEmpty().ifBlank { capEn }
-        val altFa = block.alt?.fa?.trim().orEmpty().ifBlank { capFa }
+        val altSource = block.altText ?: block.alt
+        val altEn = altSource?.en?.trim().orEmpty().ifBlank { capEn }
+        val altFa = altSource?.fa?.trim().orEmpty().ifBlank { capFa }
+
+        if (isPersianOnly) {
+          if (altSource == null || altSource.fa.trim().isEmpty()) {
+            diagnostics += errorDiag(
+              code = "MISSING_IMAGE_ALT_TEXT",
+              path = "$blockPath.altText",
+              messageEn = "Standard V2 image block requires non-empty Persian altText.",
+              messageFa = "بلوک تصویر در استاندارد نسخه ۲ باید دارای متن جایگزین فارسی (altText) باشد.",
+            )
+          }
+          if (block.caption == null || block.caption.fa.trim().isEmpty()) {
+            diagnostics += errorDiag(
+              code = "MISSING_IMAGE_CAPTION",
+              path = "$blockPath.caption",
+              messageEn = "Standard V2 image block requires non-empty Persian caption.",
+              messageFa = "بلوک تصویر در استاندارد نسخه ۲ باید دارای شرح فارسی (caption) باشد.",
+            )
+          }
+        }
+
         LessonContentBlockDto(
           contentId = contentId,
           blockType = rawType,
           bodyText = capEn,
           bodyTextFa = capFa,
           metadata = buildJsonObject {
-            if (rawAsset.isNotEmpty()) put("asset_path", rawAsset)
+            if (resolvedAssetId.isNotEmpty()) put("asset_id", resolvedAssetId)
+            if (normalizedResolvedPath.isNotEmpty()) put("asset_path", normalizedResolvedPath)
+            if (resolvedMimeType.isNotEmpty()) put("mime_type", resolvedMimeType)
             if (drawable.isNotEmpty()) put("drawable", drawable)
             if (capEn.isNotEmpty()) put("caption", capEn)
             if (capFa.isNotEmpty()) put("caption_fa", capFa)
@@ -775,6 +951,7 @@ internal object ModularZipToCanonicalMapper {
     expectedKind: AssessmentType,
     path: String,
     defaultSortOrder: Int,
+    isPersianOnly: Boolean,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ): AssessmentDto {
     val asmtId = assessment.assessmentId.trim()
@@ -811,18 +988,20 @@ internal object ModularZipToCanonicalMapper {
     val questions = assessment.questions.mapIndexed { qIdx, q ->
       val qPath = "$path.questions[$qIdx]"
       val qId = q.questionId.trim()
-      requireBilingualPair(
+      requireLocalizedText(
         text = q.prompt,
         path = "$qPath.prompt",
         labelEn = "Question '$qId' prompt",
         labelFa = "متن سوال «$qId»",
+        isPersianOnly = isPersianOnly,
         diagnostics = diagnostics,
       )
-      requireBilingualPair(
+      requireLocalizedText(
         text = q.explanation,
         path = "$qPath.explanation",
         labelEn = "Question '$qId' explanation",
         labelFa = "توضیح پاسخ سوال «$qId»",
+        isPersianOnly = isPersianOnly,
         diagnostics = diagnostics,
       )
 
@@ -846,11 +1025,12 @@ internal object ModularZipToCanonicalMapper {
             messageFa = "شناسه گزینه «$rawOptId» در سوال «$qId» تکراری است.",
           )
         }
-        requireBilingualPair(
+        requireLocalizedText(
           text = opt.text,
           path = "$optPath.text",
           labelEn = "Question '$qId' option '$rawOptId'",
           labelFa = "گزینه «$rawOptId» در سوال «$qId»",
+          isPersianOnly = isPersianOnly,
           diagnostics = diagnostics,
         )
         val isCorrect = rawOptId.isNotEmpty() && rawOptId == q.correctOptionId.trim()
@@ -963,7 +1143,10 @@ internal object ModularZipToCanonicalMapper {
     }
   }
 
-  private fun parseTableRows(rowsEl: JsonElement?): Pair<List<List<String>>, List<List<String>>> {
+  private fun parseTableRows(
+    rowsEl: JsonElement?,
+    isPersianOnly: Boolean = false,
+  ): Pair<List<List<String>>, List<List<String>>> {
     if (rowsEl == null) return emptyList<List<String>>() to emptyList()
     return when (rowsEl) {
       is JsonObject -> {
@@ -985,7 +1168,7 @@ internal object ModularZipToCanonicalMapper {
           }
           else -> {
             val rows = extract2DList(rowsEl)
-            rows to rows
+            if (isPersianOnly) emptyList<List<String>>() to rows else rows to rows
           }
         }
       }
@@ -1012,14 +1195,15 @@ internal object ModularZipToCanonicalMapper {
     }
   }
 
-  private fun requireBilingualPair(
+  private fun requireLocalizedText(
     text: LocalizedTextDto,
     path: String,
     labelEn: String,
     labelFa: String,
+    isPersianOnly: Boolean,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ) {
-    if (text.en.isBlank()) {
+    if (!isPersianOnly && text.en.isBlank()) {
       diagnostics += errorDiag(
         code = "MISSING_BILINGUAL_EN",
         path = "$path.en",

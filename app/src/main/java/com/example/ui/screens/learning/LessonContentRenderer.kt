@@ -58,10 +58,16 @@ import androidx.compose.ui.unit.dp
 import com.example.core.designsystem.components.ObsidianCard
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.localization.FAdminStrings
+import com.example.domain.contentimport.ContentPackageValidator
 import com.example.domain.lesson.CalloutKind
 import com.example.domain.lesson.ParsedLessonBlock
 import com.example.ui.theme.FAdminColors
 import com.example.ui.theme.LocalFAdminStrings
+import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Safely parses inline **bold** and *italic* / _italic_ markers into an [AnnotatedString].
@@ -563,42 +569,23 @@ private fun LocalImageBlockView(
     if (block.drawableName.isBlank()) 0
     else context.resources.getIdentifier(block.drawableName, "drawable", context.packageName)
   }
-  val assetBitmap: ImageBitmap? = remember(block.assetPath, drawableResId) {
-    if (drawableResId != 0 || block.assetPath.isBlank()) {
+  val assetBitmap: ImageBitmap? = remember(block.assetPath, block.assetId, drawableResId) {
+    if (drawableResId != 0 || (block.assetPath.isBlank() && block.assetId.isBlank())) {
       null
     } else {
-      val normalized = block.assetPath.trim()
-        .removePrefix("assets://")
-        .trimStart('/')
-        .replace('\\', '/')
-      val importedFromDisk = if (
-        normalized.isNotBlank() &&
-        !com.example.domain.contentimport.ContentPackageValidator.hasProhibitedUriOrTraversal(block.assetPath)
-      ) {
+      resolveImportedAssetBitmap(
+        context = context,
+        assetPath = block.assetPath,
+        assetId = block.assetId,
+      ) ?: block.assetPath.takeIf {
+        it.isNotBlank() && !ContentPackageValidator.hasProhibitedUriOrTraversal(it)
+      }?.let { safeRelPath ->
         runCatching {
-          val rootDir = java.io.File(context.filesDir, "imported_course_assets").canonicalFile
-          val rootPrefix = rootDir.path.let { if (it.endsWith(java.io.File.separator)) it else it + java.io.File.separator }
-          val candidates = buildList {
-            add(java.io.File(rootDir, normalized))
-            if (!normalized.startsWith("assets/")) {
-              add(java.io.File(rootDir, "assets/$normalized"))
-            }
+          context.assets.open(safeRelPath).use { stream ->
+            BitmapFactory.decodeStream(stream)?.asImageBitmap()
           }
-          val validFile = candidates.firstOrNull { candidate ->
-            val canonical = candidate.canonicalFile
-            canonical.path.startsWith(rootPrefix) && canonical.isFile
-          }
-          validFile?.let { file -> BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
         }.getOrNull()
-      } else {
-        null
       }
-
-      importedFromDisk ?: runCatching {
-        context.assets.open(block.assetPath).use { stream ->
-          BitmapFactory.decodeStream(stream)?.asImageBitmap()
-        }
-      }.getOrNull()
     }
   }
 
@@ -617,7 +604,8 @@ private fun LocalImageBlockView(
           modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 160.dp, max = 240.dp)
-            .clip(MaterialTheme.shapes.medium),
+            .clip(MaterialTheme.shapes.medium)
+            .testTag("lesson_image_rendered_${block.contentId}"),
         )
       }
       assetBitmap != null -> {
@@ -628,17 +616,21 @@ private fun LocalImageBlockView(
           modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 140.dp, max = 260.dp)
-            .clip(MaterialTheme.shapes.medium),
+            .clip(MaterialTheme.shapes.medium)
+            .testTag("lesson_image_rendered_${block.contentId}"),
         )
       }
       else -> {
-        val assetLabel = block.drawableName.ifBlank { block.assetPath }
+        val assetLabel = block.drawableName
+          .ifBlank { block.assetPath }
+          .ifBlank { block.assetId }
         Row(
           modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(FAdminColors.CharcoalContainer)
-            .padding(14.dp),
+            .padding(14.dp)
+            .testTag("lesson_image_broken_${block.contentId}"),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -673,6 +665,54 @@ private fun LocalImageBlockView(
       )
     }
   }
+}
+
+private fun resolveImportedAssetBitmap(
+  context: android.content.Context,
+  assetPath: String,
+  assetId: String,
+): ImageBitmap? {
+  return runCatching {
+    val rootDir = File(context.filesDir, "imported_course_assets").canonicalFile
+    val rootPrefix = rootDir.path.let { if (it.endsWith(File.separator)) it else it + File.separator }
+
+    fun findSafeImportedFile(rawRel: String): File? {
+      if (rawRel.isBlank() || ContentPackageValidator.hasProhibitedUriOrTraversal(rawRel)) {
+        return null
+      }
+      val normalized = rawRel.trim()
+        .removePrefix("assets://")
+        .trimStart('/')
+        .replace('\\', '/')
+      if (normalized.isBlank()) return null
+      val candidates = buildList {
+        add(File(rootDir, normalized))
+        if (!normalized.startsWith("assets/")) {
+          add(File(rootDir, "assets/$normalized"))
+        }
+      }
+      return candidates.firstOrNull { candidate ->
+        val canonical = candidate.canonicalFile
+        canonical.path.startsWith(rootPrefix) && canonical.isFile
+      }
+    }
+
+    val byPath = findSafeImportedFile(assetPath)
+    val resolvedFile = byPath ?: assetId.trim().takeIf { it.isNotEmpty() }?.let { cleanId ->
+      val indexFile = File(rootDir, "asset_index.json")
+      if (indexFile.canonicalFile.path.startsWith(rootPrefix) && indexFile.isFile) {
+        val jsonObj = runCatching {
+          Json.parseToJsonElement(indexFile.readText(Charsets.UTF_8)) as? JsonObject
+        }.getOrNull()
+        val mappedRel = (jsonObj?.get(cleanId) as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        findSafeImportedFile(mappedRel)
+      } else {
+        null
+      }
+    }
+
+    resolvedFile?.let { file -> BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
+  }.getOrNull()
 }
 
 @Composable

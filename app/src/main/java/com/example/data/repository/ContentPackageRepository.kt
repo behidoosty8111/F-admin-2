@@ -27,6 +27,8 @@ import com.example.domain.contentimport.SafReadResult
 import com.example.domain.contentimport.SafSelectedFileMetadata
 import com.example.domain.contentimport.StagedPackageAsset
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 
 data class ContentArchitectureReadiness(
@@ -832,6 +834,7 @@ class ContentPackageRepository(
   ) {
     private val createdFiles = mutableListOf<File>()
     private val previousContents = linkedMapOf<File, ByteArray>()
+    private val jsonCodec = Json { encodeDefaults = true }
 
     fun stageAndWrite(assets: List<StagedPackageAsset>) {
       if (!rootDir.exists()) {
@@ -841,6 +844,13 @@ class ContentPackageRepository(
       val rootPrefix = canonicalRoot.path.let {
         if (it.endsWith(File.separator)) it else it + File.separator
       }
+
+      val indexFile = File(canonicalRoot, ASSET_INDEX_FILE_NAME).canonicalFile
+      require(indexFile.path.startsWith(rootPrefix)) {
+        "Asset index file escapes imported asset root."
+      }
+      val existingIndex = loadAssetIndex(indexFile).toMutableMap()
+      var indexDirty = false
 
       for (asset in assets) {
         val normalizedRel = asset.relativePath.replace('\\', '/').trimStart('/')
@@ -866,7 +876,29 @@ class ContentPackageRepository(
           createdFiles += target
         }
         target.writeBytes(asset.bytes)
+
+        val cleanAssetId = asset.assetId.trim()
+        if (cleanAssetId.isNotEmpty() && existingIndex[cleanAssetId] != normalizedRel) {
+          existingIndex[cleanAssetId] = normalizedRel
+          indexDirty = true
+        }
       }
+
+      if (indexDirty) {
+        if (indexFile.exists() && indexFile.isFile && !previousContents.containsKey(indexFile)) {
+          previousContents[indexFile] = indexFile.readBytes()
+        } else if (!indexFile.exists()) {
+          createdFiles += indexFile
+        }
+        indexFile.writeText(jsonCodec.encodeToString(existingIndex))
+      }
+    }
+
+    private fun loadAssetIndex(indexFile: File): Map<String, String> {
+      if (!indexFile.exists() || !indexFile.isFile) return emptyMap()
+      return runCatching {
+        jsonCodec.decodeFromString<Map<String, String>>(indexFile.readText())
+      }.getOrDefault(emptyMap())
     }
 
     fun rollback() {
@@ -876,6 +908,10 @@ class ContentPackageRepository(
       for ((file, bytes) in previousContents) {
         runCatching { file.writeBytes(bytes) }
       }
+    }
+
+    companion object {
+      const val ASSET_INDEX_FILE_NAME = "asset_index.json"
     }
   }
 }

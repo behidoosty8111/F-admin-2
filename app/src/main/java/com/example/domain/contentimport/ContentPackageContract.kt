@@ -18,7 +18,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 object ContentPackageContract {
-  const val SUPPORTED_SCHEMA_VERSION = 1
+  const val SUPPORTED_SCHEMA_VERSION = 2
+  val SUPPORTED_SCHEMA_VERSIONS: Set<Int> = setOf(1, 2)
   const val SUPPORTED_APP_VERSION_CODE = 1
   const val SUPPORTED_APP_VERSION_NAME = "1.0.0"
   const val MAX_PACKAGE_BYTES: Long = 20L * 1024L * 1024L // 20 MiB
@@ -39,6 +40,17 @@ object ContentPackageContract {
 }
 
 object ZipPackageContract {
+  const val SCHEMA_VERSION_1 = 1
+  const val SCHEMA_VERSION_2 = 2
+  const val AUTHORITATIVE_STANDARD_VERSION = "2.0.0"
+
+  const val PACKAGE_TYPE_MODULE = "module_package"
+  const val PACKAGE_TYPE_FULL_COURSE = "full_course_package"
+  val SUPPORTED_PACKAGE_TYPES: Set<String> = setOf(
+    PACKAGE_TYPE_MODULE,
+    PACKAGE_TYPE_FULL_COURSE,
+  )
+
   const val MAX_ARCHIVE_BYTES: Long = 20L * 1024L * 1024L // 20 MiB
   const val MAX_TOTAL_UNCOMPRESSED_BYTES: Long = 50L * 1024L * 1024L // 50 MiB
   const val MAX_ENTRY_COUNT: Int = 256
@@ -50,6 +62,12 @@ object ZipPackageContract {
   const val MODULES_DIRECTORY = "modules/"
   const val ASSETS_DIRECTORY = "assets/"
   const val EXPECTED_CONTENT_FORMAT = "modular-json-in-zip"
+
+  val V2_ALLOWED_IMAGE_MIME_TYPES: Set<String> = setOf(
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  )
 
   val ALLOWED_ENTRY_EXTENSIONS: Set<String> = setOf(
     ".json",
@@ -231,6 +249,8 @@ data class StagedPackageAsset(
   val relativePath: String,
   val sha256Checksum: String,
   val bytes: ByteArray,
+  val assetId: String = "",
+  val mimeType: String = "",
 )
 
 data class SafSelectedFileMetadata(
@@ -440,6 +460,7 @@ data class ImportPreviewSummary(
   val deprecatedRecordsCount: Int = 0,
   val existingMatchingCount: Int = 0,
   val conflictCount: Int = 0,
+  val assetsCount: Int = 0,
 ) {
   val totalCurriculumEntities: Int
     get() = coursesCount +
@@ -539,6 +560,7 @@ data class PackageValidationReport(
   val effectiveChecksumSha256: String = "",
   val isPackageUpdate: Boolean = false,
   val sourceFormat: String = fileMetadata?.sourceFormat ?: ContentPackageContract.FORMAT_SINGLE_JSON,
+  val packageType: String? = null,
   val previewSummary: ImportPreviewSummary = ImportPreviewSummary(),
   val diffResult: PackageDiffResult? = null,
   val diagnostics: List<ImportValidationDiagnostic> = emptyList(),

@@ -126,15 +126,15 @@ fun ContentManagementScreen(
         }
       } else {
         items(packages, key = { it.packageId }) { pkg ->
-          val displayTitle = if (language == AppLanguage.PERSIAN && pkg.titleFa.isNotBlank()) {
-            pkg.titleFa
+          val displayTitle = if (language == AppLanguage.PERSIAN) {
+            pkg.titleFa.ifBlank { pkg.title }
           } else {
-            pkg.title
+            pkg.title.ifBlank { pkg.titleFa }
           }
-          val displayDesc = if (language == AppLanguage.PERSIAN && pkg.descriptionFa.isNotBlank()) {
-            pkg.descriptionFa
+          val displayDesc = if (language == AppLanguage.PERSIAN) {
+            pkg.descriptionFa.ifBlank { pkg.description }
           } else {
-            pkg.description
+            pkg.description.ifBlank { pkg.descriptionFa }
           }
           ObsidianCard(
             modifier = Modifier.testTag("installed_package_card_${pkg.packageId}"),
@@ -678,10 +678,10 @@ fun JsonImportScreen(
         is JsonImportStage.ImportSucceeded -> {
           val report = stage.report
           val pkg = stage.result.packageEntity
-          val pkgTitle = if (language == AppLanguage.PERSIAN && pkg.titleFa.isNotBlank()) {
-            pkg.titleFa
+          val pkgTitle = if (language == AppLanguage.PERSIAN) {
+            pkg.titleFa.ifBlank { pkg.title }
           } else {
-            pkg.title
+            pkg.title.ifBlank { pkg.titleFa }
           }
           val isUpdate = stage.result.isPackageUpdate
           item {
@@ -811,10 +811,10 @@ fun JsonImportScreen(
 
   val previewReport = (importState.stage as? JsonImportStage.PreviewReady)?.report
   if (importState.showConfirmDialog && previewReport != null) {
-    val pkgTitle = if (language == AppLanguage.PERSIAN && previewReport.packageTitleFa.isNotBlank()) {
-      previewReport.packageTitleFa
+    val pkgTitle = if (language == AppLanguage.PERSIAN) {
+      previewReport.packageTitleFa.ifBlank { previewReport.packageTitle }
     } else {
-      previewReport.packageTitle
+      previewReport.packageTitle.ifBlank { previewReport.packageTitleFa }
     }
     val isUpdate = previewReport.isPackageUpdate
     val diff = previewReport.diffResult
@@ -1048,15 +1048,15 @@ private fun PackagePreviewCard(
   language: AppLanguage,
 ) {
   val summary = report.previewSummary
-  val pkgTitle = if (language == AppLanguage.PERSIAN && report.packageTitleFa.isNotBlank()) {
-    report.packageTitleFa
+  val pkgTitle = if (language == AppLanguage.PERSIAN) {
+    report.packageTitleFa.ifBlank { report.packageTitle }
   } else {
-    report.packageTitle
+    report.packageTitle.ifBlank { report.packageTitleFa }
   }
-  val pkgDesc = if (language == AppLanguage.PERSIAN && report.packageDescriptionFa.isNotBlank()) {
-    report.packageDescriptionFa
+  val pkgDesc = if (language == AppLanguage.PERSIAN) {
+    report.packageDescriptionFa.ifBlank { report.packageDescription }
   } else {
-    report.packageDescription
+    report.packageDescription.ifBlank { report.packageDescriptionFa }
   }
 
   ObsidianCard(modifier = Modifier.testTag("json_import_preview_card")) {
@@ -1096,6 +1096,13 @@ private fun PackagePreviewCard(
           accentColor = FAdminColors.SapphireAccent,
           containerColor = FAdminColors.SapphireContainer,
         )
+        report.packageType?.takeIf { it.isNotBlank() }?.let { pkgType ->
+          StatusPill(
+            text = strings.jsonImportPackageTypeLabel(pkgType),
+            accentColor = FAdminColors.EmeraldSuccess,
+            containerColor = FAdminColors.EmeraldContainer,
+          )
+        }
         StatusPill(
           text = strings.jsonImportPackageMetaLabel(
             report.versionName,
@@ -1122,6 +1129,9 @@ private fun PackagePreviewCard(
     )
     MetaRow(strings.jsonImportQuestionsLabel, summary.questionsCount.toString())
     MetaRow(strings.jsonImportOptionsLabel, summary.answerOptionsCount.toString())
+    if (summary.assetsCount > 0 || report.packageType != null) {
+      MetaRow(strings.jsonImportAssetsLabel, summary.assetsCount.toString())
+    }
     Spacer(modifier = Modifier.height(8.dp))
     Text(
       text = strings.jsonImportBilingualCoverageLabel(

@@ -31,6 +31,13 @@ import java.util.Locale
 class ContentPackageValidator(
   private val appVersionCode: Int = ContentPackageContract.SUPPORTED_APP_VERSION_CODE,
   private val supportedSchemaVersion: Int = ContentPackageContract.SUPPORTED_SCHEMA_VERSION,
+  private val supportedSchemaVersions: Set<Int> = if (
+    supportedSchemaVersion == ContentPackageContract.SUPPORTED_SCHEMA_VERSION
+  ) {
+    ContentPackageContract.SUPPORTED_SCHEMA_VERSIONS
+  } else {
+    setOf(supportedSchemaVersion)
+  },
 ) {
 
   private val strictJson = Json {
@@ -98,6 +105,7 @@ class ContentPackageValidator(
     preDiagnostics: List<ImportValidationDiagnostic> = emptyList(),
     stagedAssets: List<StagedPackageAsset> = emptyList(),
     sourceFormat: String = fileMetadata?.sourceFormat ?: ContentPackageContract.FORMAT_SINGLE_JSON,
+    sourcePackageType: String? = null,
   ): PackageValidationReport {
     val diagnostics = mutableListOf<ImportValidationDiagnostic>().apply {
       addAll(preDiagnostics)
@@ -110,13 +118,14 @@ class ContentPackageValidator(
     val pkgTitleFa = dto.titleFa.trim()
     val pkgDescEn = dto.description.trim()
     val pkgDescFa = dto.descriptionFa.trim()
+    val isPersianOnlyContent = dto.schemaVersion >= ZipPackageContract.SCHEMA_VERSION_2
 
-    if (dto.schemaVersion != supportedSchemaVersion) {
+    if (dto.schemaVersion !in supportedSchemaVersions) {
       diagnostics += error(
         code = "UNSUPPORTED_SCHEMA_VERSION",
         path = "schemaVersion",
-        messageEn = "Unsupported package schemaVersion=${dto.schemaVersion}. Expected schemaVersion=$supportedSchemaVersion.",
-        messageFa = "نسخه ساختار بسته (${dto.schemaVersion}) پشتیبانی نمی‌شود. نسخه مورد انتظار: $supportedSchemaVersion.",
+        messageEn = "Unsupported package schemaVersion=${dto.schemaVersion}. Expected schemaVersion in ${supportedSchemaVersions.sorted()}.",
+        messageFa = "نسخه ساختار بسته (${dto.schemaVersion}) پشتیبانی نمی‌شود.",
       )
     }
 
@@ -180,7 +189,7 @@ class ContentPackageValidator(
         messageFa = "بسته باید حداقل دارای عنوان انگلیسی یا فارسی باشد.",
       )
     } else {
-      if (pkgTitleEn.isEmpty()) {
+      if (!isPersianOnlyContent && pkgTitleEn.isEmpty()) {
         diagnostics += warning(
           code = "MISSING_SECONDARY_TRANSLATION",
           path = "title",
@@ -281,6 +290,7 @@ class ContentPackageValidator(
         path = coursePath,
         itemLabelEn = "Course '$cId' title",
         itemLabelFa = "عنوان دوره «$cId»",
+        isPersianOnly = isPersianOnlyContent,
         diagnostics = diagnostics,
       )
 
@@ -350,6 +360,7 @@ class ContentPackageValidator(
           path = levelPath,
           itemLabelEn = "Level '$lId' title",
           itemLabelFa = "عنوان سطح «$lId»",
+          isPersianOnly = isPersianOnlyContent,
           diagnostics = diagnostics,
         )
 
@@ -409,6 +420,7 @@ class ContentPackageValidator(
             path = modulePath,
             itemLabelEn = "Module '$mId' title",
             itemLabelFa = "عنوان ماژول «$mId»",
+            isPersianOnly = isPersianOnlyContent,
             diagnostics = diagnostics,
           )
 
@@ -467,6 +479,7 @@ class ContentPackageValidator(
               path = chapterPath,
               itemLabelEn = "Chapter '$chId' title",
               itemLabelFa = "عنوان فصل «$chId»",
+              isPersianOnly = isPersianOnlyContent,
               diagnostics = diagnostics,
             )
 
@@ -542,6 +555,7 @@ class ContentPackageValidator(
                 path = lessonPath,
                 itemLabelEn = "Lesson '$lsnId' title",
                 itemLabelFa = "عنوان درس «$lsnId»",
+                isPersianOnly = isPersianOnlyContent,
                 diagnostics = diagnostics,
               )
 
@@ -637,6 +651,7 @@ class ContentPackageValidator(
                   entity = contentEntity,
                   rawMeta = block.metadata,
                   path = blockPath,
+                  isPersianOnly = isPersianOnlyContent,
                   diagnostics = diagnostics,
                 )
 
@@ -721,6 +736,7 @@ class ContentPackageValidator(
                   chapterId = chId,
                   lessonId = lsnId,
                   path = asmtPath,
+                  isPersianOnly = isPersianOnlyContent,
                   seenAssessmentIds = seenAssessmentIds,
                   seenQuestionIds = seenQuestionIds,
                   seenOptionIds = seenOptionIds,
@@ -752,6 +768,7 @@ class ContentPackageValidator(
                 chapterId = chId,
                 lessonId = null,
                 path = examPath,
+                isPersianOnly = isPersianOnlyContent,
                 seenAssessmentIds = seenAssessmentIds,
                 seenQuestionIds = seenQuestionIds,
                 seenOptionIds = seenOptionIds,
@@ -826,7 +843,7 @@ class ContentPackageValidator(
     val sameIdPkg = existingDb.installedPackages.firstOrNull { it.packageId == pkgId }
     val sameKeyPkg = existingDb.installedPackages.firstOrNull { it.packageKey == pkgKey }
     val isCoreFormatIncompatible =
-      dto.schemaVersion != supportedSchemaVersion ||
+      dto.schemaVersion !in supportedSchemaVersions ||
         dto.minSupportedAppVersion < 1 ||
         dto.minSupportedAppVersion > appVersionCode ||
         dto.versionCode < 1
@@ -1032,6 +1049,7 @@ class ContentPackageValidator(
       deprecatedRecordsCount = deprecatedRecordsCount,
       existingMatchingCount = existingMatchingCount,
       conflictCount = conflictCount,
+      assetsCount = stagedAssets.size,
     )
 
     val canBuildBundle = !hasErrors &&
@@ -1113,6 +1131,7 @@ class ContentPackageValidator(
       effectiveChecksumSha256 = effectiveChecksum,
       isPackageUpdate = isPackageUpdate,
       sourceFormat = sourceFormat,
+      packageType = sourcePackageType,
       previewSummary = preview,
       diffResult = diffResult,
       diagnostics = diagnostics,
@@ -1128,6 +1147,7 @@ class ContentPackageValidator(
     chapterId: String,
     lessonId: String?,
     path: String,
+    isPersianOnly: Boolean,
     seenAssessmentIds: MutableSet<String>,
     seenQuestionIds: MutableSet<String>,
     seenOptionIds: MutableSet<String>,
@@ -1244,6 +1264,7 @@ class ContentPackageValidator(
         path = qPath,
         itemLabelEn = "Question '$qId' prompt",
         itemLabelFa = "متن سوال «$qId»",
+        isPersianOnly = isPersianOnly,
         diagnostics = diagnostics,
       )
 
@@ -1252,11 +1273,11 @@ class ContentPackageValidator(
         assessmentId = asmtId,
         prompt = q.prompt.trim().ifBlank { q.promptFa.trim() },
         promptFa = q.promptFa.trim(),
-        scenarioText = q.scenarioText.trim(),
+        scenarioText = q.scenarioText.trim().ifBlank { q.scenarioTextFa.trim() },
         scenarioTextFa = q.scenarioTextFa.trim(),
         questionType = q.questionType.trim(),
         difficulty = q.difficulty.trim().lowercase(Locale.US),
-        explanation = q.explanation.trim(),
+        explanation = q.explanation.trim().ifBlank { q.explanationFa.trim() },
         explanationFa = q.explanationFa.trim(),
         points = q.points,
         sortOrder = q.sortOrder,
@@ -1297,6 +1318,7 @@ class ContentPackageValidator(
     entity: LessonContentEntity,
     rawMeta: JsonObject?,
     path: String,
+    isPersianOnly: Boolean,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ) {
     // Reject prohibited remote URLs / path traversal in asset metadata or image blocks
@@ -1372,7 +1394,7 @@ class ContentPackageValidator(
         messageEn = "Content block '${entity.contentId}' is missing Persian translation.",
         messageFa = "ترجمه فارسی بلوک محتوای «${entity.contentId}» وارد نشده است.",
       )
-    } else if (entity.bodyTextFa.isNotBlank() && entity.bodyText.isBlank()) {
+    } else if (!isPersianOnly && entity.bodyTextFa.isNotBlank() && entity.bodyText.isBlank()) {
       diagnostics += warning(
         code = "MISSING_SECONDARY_TRANSLATION",
         path = "$path.bodyText",
@@ -1496,6 +1518,7 @@ class ContentPackageValidator(
     path: String,
     itemLabelEn: String,
     itemLabelFa: String,
+    isPersianOnly: Boolean = false,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ) {
     if (enText.isNotBlank() && faText.isBlank()) {
@@ -1505,7 +1528,7 @@ class ContentPackageValidator(
         messageEn = "$itemLabelEn is missing Persian translation.",
         messageFa = "ترجمه فارسی برای $itemLabelFa ثبت نشده است.",
       )
-    } else if (faText.isNotBlank() && enText.isBlank()) {
+    } else if (!isPersianOnly && faText.isNotBlank() && enText.isBlank()) {
       diagnostics += warning(
         code = "MISSING_SECONDARY_TRANSLATION",
         path = path,
@@ -1584,7 +1607,7 @@ class ContentPackageValidator(
       "professional_mastery",
     )
     private val IMAGE_BLOCK_TYPES = setOf("image", "asset_image", "diagram")
-    private val ASSET_METADATA_KEYS = setOf("asset_path", "assetpath", "src", "drawable", "drawable_name")
+    private val ASSET_METADATA_KEYS = setOf("asset_path", "assetpath", "path", "src", "drawable", "drawable_name")
 
     fun isValidIdentifier(value: String): Boolean = IDENTIFIER_REGEX.matches(value.trim())
 

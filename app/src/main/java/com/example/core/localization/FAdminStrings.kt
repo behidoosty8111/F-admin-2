@@ -447,6 +447,8 @@ interface FAdminStrings {
   val jsonImportAssessmentMixLabel: (lessonCount: Int, chapterCount: Int) -> String
   val jsonImportQuestionsLabel: String
   val jsonImportOptionsLabel: String
+  val jsonImportAssetsLabel: String
+  val jsonImportPackageTypeLabel: (packageType: String) -> String
   val jsonImportBilingualCoverageLabel: (enCount: Int, faCount: Int) -> String
   val jsonImportErrorsTitle: (count: Int) -> String
   val jsonImportWarningsTitle: (count: Int) -> String
@@ -970,6 +972,14 @@ object EnglishFAdminStrings : FAdminStrings {
   }
   override val jsonImportQuestionsLabel = "Questions"
   override val jsonImportOptionsLabel = "Answer Options"
+  override val jsonImportAssetsLabel = "Local Visual Assets"
+  override val jsonImportPackageTypeLabel: (String) -> String = { packageType ->
+    when (packageType.trim().lowercase()) {
+      "module_package" -> "1-Module Package"
+      "full_course_package" -> "Full Course Package (12 Modules)"
+      else -> packageType
+    }
+  }
   override val jsonImportBilingualCoverageLabel: (Int, Int) -> String = { enCount, faCount ->
     "Localized items: $enCount EN · $faCount FA"
   }
@@ -1504,8 +1514,16 @@ object PersianFAdminStrings : FAdminStrings {
   }
   override val jsonImportQuestionsLabel = "سوالات"
   override val jsonImportOptionsLabel = "گزینه‌ها"
+  override val jsonImportAssetsLabel = "فایل‌های تصویر محلی"
+  override val jsonImportPackageTypeLabel: (String) -> String = { packageType ->
+    when (packageType.trim().lowercase()) {
+      "module_package" -> "بسته تک‌ماژول"
+      "full_course_package" -> "بسته دوره کامل (۱۲ ماژول)"
+      else -> packageType
+    }
+  }
   override val jsonImportBilingualCoverageLabel: (Int, Int) -> String = { enCount, faCount ->
-    "پوشش دوزبانه: $enCount انگلیسی · $faCount فارسی"
+    "پوشش زبانی: $enCount انگلیسی · $faCount فارسی"
   }
   override val jsonImportErrorsTitle: (Int) -> String = { count -> "خطاهای مسدودکننده ($count)" }
   override val jsonImportWarningsTitle: (Int) -> String = { count -> "هشدارهای غیرمسدودکننده ($count)" }

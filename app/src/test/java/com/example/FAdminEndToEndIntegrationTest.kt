@@ -51,6 +51,7 @@ import com.example.data.repository.AssessmentRepository
 import com.example.data.repository.ContentPackageRepository
 import com.example.data.repository.LearningRepository
 import com.example.data.repository.OfflineCurriculumRepository
+import com.example.domain.contentimport.ContentPackageContract
 import com.example.domain.lesson.LessonContentBlockParser
 import com.example.notifications.AlarmManagerReminderScheduler
 import com.example.notifications.NotificationDispatchResult
@@ -835,7 +836,9 @@ class FAdminEndToEndIntegrationTest {
     composeRule.onNodeWithTag("json_import_screen")
       .performScrollToNode(hasText(PersianFAdminStrings.jsonImportSafReadyBadge))
     composeRule.onNodeWithText(PersianFAdminStrings.jsonImportSafReadyBadge).assertExists()
-    composeRule.onNodeWithText(PersianFAdminStrings.jsonImportSchemaVersionBadge(1)).assertExists()
+    composeRule.onNodeWithText(
+      PersianFAdminStrings.jsonImportSchemaVersionBadge(ContentPackageContract.SUPPORTED_SCHEMA_VERSION),
+    ).assertExists()
     assertTrue(composeRule.onAllNodesWithText("SAF Ready").fetchSemanticsNodes().isEmpty())
 
     // Learning Path in Persian shows localized level badge

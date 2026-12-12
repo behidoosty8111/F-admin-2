@@ -11,6 +11,20 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import java.util.Locale
 
+internal data class DeclaredZipAsset(
+  val assetId: String,
+  val relativePath: String,
+  val mimeType: String,
+  val sha256Hex: String,
+  val sizeBytes: Long,
+  val usedBy: List<String>,
+)
+
+internal data class ValidatedManifestAssets(
+  val descriptorsByPath: Map<String, DeclaredZipAsset>,
+  val descriptorsById: Map<String, DeclaredZipAsset>,
+)
+
 class ModularZipPackageValidator(
   private val appVersionCode: Int = ContentPackageContract.SUPPORTED_APP_VERSION_CODE,
   private val appVersionName: String = ContentPackageContract.SUPPORTED_APP_VERSION_NAME,
@@ -65,6 +79,7 @@ class ModularZipPackageValidator(
     }
 
     val diagnostics = mutableListOf<ImportValidationDiagnostic>()
+    val isV2 = manifest.schemaVersion >= ZipPackageContract.SCHEMA_VERSION_2
 
     if (!manifest.contentFormat.isNullOrBlank() &&
       !manifest.contentFormat.trim().equals(ZipPackageContract.EXPECTED_CONTENT_FORMAT, ignoreCase = true)
@@ -77,10 +92,45 @@ class ModularZipPackageValidator(
       )
     }
 
+    val normalizedPackageType = manifest.packageType?.trim()?.takeIf { it.isNotEmpty() }
+    if (isV2) {
+      if (normalizedPackageType == null) {
+        diagnostics += errorDiag(
+          code = "MISSING_PACKAGE_TYPE",
+          path = "manifest.json.packageType",
+          messageEn = "Standard V2 manifest.json requires packageType ('module_package' or 'full_course_package').",
+          messageFa = "در استاندارد نسخه ۲، فیلد packageType در manifest.json الزامی است ('module_package' یا 'full_course_package').",
+        )
+      } else if (normalizedPackageType !in ZipPackageContract.SUPPORTED_PACKAGE_TYPES) {
+        diagnostics += errorDiag(
+          code = "UNSUPPORTED_PACKAGE_TYPE",
+          path = "manifest.json.packageType",
+          messageEn = "Unsupported packageType '$normalizedPackageType'. Expected 'module_package' or 'full_course_package'.",
+          messageFa = "نوع بسته «$normalizedPackageType» پشتیبانی نمی‌شود. فقط module_package و full_course_package مجاز هستند.",
+        )
+      }
+    } else if (normalizedPackageType != null && normalizedPackageType !in ZipPackageContract.SUPPORTED_PACKAGE_TYPES) {
+      diagnostics += errorDiag(
+        code = "UNSUPPORTED_PACKAGE_TYPE",
+        path = "manifest.json.packageType",
+        messageEn = "Unsupported packageType '$normalizedPackageType'. Expected 'module_package' or 'full_course_package'.",
+        messageFa = "نوع بسته «$normalizedPackageType» پشتیبانی نمی‌شود.",
+      )
+    }
+
+    if (normalizedPackageType == ZipPackageContract.PACKAGE_TYPE_MODULE && manifest.isCompleteCourse == true) {
+      diagnostics += errorDiag(
+        code = "CONFLICTING_PACKAGE_TYPE",
+        path = "manifest.json.packageType",
+        messageEn = "packageType 'module_package' conflicts with isCompleteCourse=true.",
+        messageFa = "نوع بسته «module_package» با مقدار isCompleteCourse=true ناسازگار است.",
+      )
+    }
+
     val minAppInt = parseAndValidateMinAppVersion(manifest.minSupportedAppVersion, diagnostics)
-    val titleText = parseLocalizedText(manifest.title, "manifest.json.title", diagnostics)
-    val descriptionText = parseLocalizedText(manifest.description, "manifest.json.description", diagnostics)
-    if (titleText.en.isBlank()) {
+    val titleText = parseLocalizedText(manifest.title, "manifest.json.title", isV2 = isV2, diagnostics = diagnostics)
+    val descriptionText = parseLocalizedText(manifest.description, "manifest.json.description", isV2 = isV2, diagnostics = diagnostics)
+    if (!isV2 && titleText.en.isBlank()) {
       diagnostics += errorDiag(
         code = "MISSING_BILINGUAL_EN",
         path = "manifest.json.title.en",
@@ -115,6 +165,15 @@ class ModularZipPackageValidator(
         path = "manifest.json.modules",
         messageEn = "manifest.json does not declare any modules.",
         messageFa = "در فایل manifest.json هیچ ماژولی معرفی نشده است.",
+      )
+    }
+
+    if (manifest.moduleCount != null && manifest.moduleCount != manifestModules.size) {
+      diagnostics += errorDiag(
+        code = "MODULE_COUNT_MISMATCH",
+        path = "manifest.json.moduleCount",
+        messageEn = "Manifest moduleCount=${manifest.moduleCount} does not match declared modules count=${manifestModules.size}.",
+        messageFa = "تعداد ماژول اعلام‌شده (${manifest.moduleCount}) با تعداد واقعی ماژول‌ها (${manifestModules.size}) برابر نیست.",
       )
     }
 
@@ -297,8 +356,33 @@ class ModularZipPackageValidator(
       )
     }
 
-    // Validate sequential module ordering (1..N) and complete 12-module course contract if declared
-    if (seenDeclaredOrders.isNotEmpty()) {
+    val isFullCoursePackage = normalizedPackageType == ZipPackageContract.PACKAGE_TYPE_FULL_COURSE ||
+      manifest.isCompleteCourse == true
+    val isSingleModulePackage = normalizedPackageType == ZipPackageContract.PACKAGE_TYPE_MODULE
+
+    if (isSingleModulePackage && manifestModules.size != 1) {
+      diagnostics += errorDiag(
+        code = "INVALID_MODULE_PACKAGE_COUNT",
+        path = "manifest.json.modules",
+        messageEn = "Standalone module_package ZIP must contain exactly 1 module (found ${manifestModules.size}).",
+        messageFa = "بسته تکی ماژول (module_package) باید دقیقاً شامل ۱ ماژول باشد (تعداد فعلی: ${manifestModules.size}).",
+      )
+    }
+
+    if (isFullCoursePackage) {
+      val expectedCompleteIds = (1..12).map { "M%02d".format(Locale.US, it) }
+      val actualOrderedIds = manifestModules.sortedBy { it.order }.map { it.moduleId.trim() }
+      val expectedOrders = (1..12).toSet()
+      if (actualOrderedIds != expectedCompleteIds || seenDeclaredOrders != expectedOrders) {
+        diagnostics += errorDiag(
+          code = "INCOMPLETE_COURSE_MODULES",
+          path = "manifest.json.modules",
+          messageEn = "Complete course package requires modules M01..M12 in strict order 1..12.",
+          messageFa = "بسته دوره کامل باید شامل هر ۱۲ ماژول M01 تا M12 به ترتیب ۱ تا ۱۲ باشد.",
+        )
+      }
+    } else if (!isSingleModulePackage && seenDeclaredOrders.isNotEmpty()) {
+      // Legacy V1 multi-module partial package check
       val expectedOrders = (1..manifestModules.size).toSet()
       if (seenDeclaredOrders != expectedOrders) {
         diagnostics += errorDiag(
@@ -310,27 +394,19 @@ class ModularZipPackageValidator(
       }
     }
 
-    if (manifest.isCompleteCourse == true) {
-      val expectedCompleteIds = (1..12).map { "M%02d".format(Locale.US, it) }
-      val actualOrderedIds = manifestModules.sortedBy { it.order }.map { it.moduleId.trim() }
-      if (actualOrderedIds != expectedCompleteIds) {
-        diagnostics += errorDiag(
-          code = "INCOMPLETE_COURSE_MODULES",
-          path = "manifest.json.modules",
-          messageEn = "Complete course package requires modules M01..M12 in strict order 1..12.",
-          messageFa = "بسته دوره کامل باید شامل هر ۱۲ ماژول M01 تا M12 به ترتیب ۱ تا ۱۲ باشد.",
-        )
-      }
-    }
-
     // Validate explicit stages if provided
     val resolvedStages = manifest.stages.ifEmpty { manifest.courseStructure?.stages.orEmpty() }
     if (resolvedStages.isNotEmpty()) {
       validateStages(resolvedStages, seenDeclaredModuleIds, diagnostics)
     }
 
-    // Validate declared manifest assets (existence, path traversal, SHA-256, and unlisted checks)
-    validateDeclaredAssets(manifest.assets, extractedPackage.assetEntriesByPath, diagnostics)
+    // Validate declared manifest assets (existence, path traversal, MIME, size, SHA-256, assetId, unlisted)
+    val validatedAssets = validateDeclaredAssets(
+      assetsList = manifest.assets,
+      availableAssets = extractedPackage.assetEntriesByPath,
+      isV2 = isV2,
+      diagnostics = diagnostics,
+    )
 
     // Convert modular structures to canonical ContentPackageDto
     val mappingResult = ModularZipToCanonicalMapper.mapToCanonicalPackage(
@@ -342,6 +418,7 @@ class ModularZipPackageValidator(
       resolvedStages = resolvedStages,
       parsedModules = parsedModules,
       availableAssets = extractedPackage.assetEntriesByPath,
+      validatedAssets = validatedAssets,
       preDiagnostics = diagnostics,
     )
 
@@ -368,6 +445,7 @@ class ModularZipPackageValidator(
       preDiagnostics = mappingResult.diagnostics,
       stagedAssets = mappingResult.stagedAssets,
       sourceFormat = ContentPackageContract.FORMAT_MODULAR_ZIP,
+      sourcePackageType = normalizedPackageType,
     )
   }
 
@@ -428,17 +506,37 @@ class ModularZipPackageValidator(
   private fun parseLocalizedText(
     element: JsonElement?,
     path: String,
+    isV2: Boolean,
     diagnostics: MutableList<ImportValidationDiagnostic>,
   ): LocalizedTextDto {
     if (element == null) return LocalizedTextDto()
     return when (element) {
       is JsonPrimitive -> {
-        val text = element.contentOrNull?.trim().orEmpty()
-        LocalizedTextDto(fa = text, en = text)
+        if (!element.isString) {
+          diagnostics += errorDiag(
+            code = "INVALID_LOCALIZED_TEXT",
+            path = path,
+            messageEn = "Expected string or {fa, en} object at $path.",
+            messageFa = "ساختار متن در مسیر $path نامعتبر است.",
+          )
+          LocalizedTextDto()
+        } else {
+          val text = element.content.trim()
+          if (isV2) LocalizedTextDto(fa = text, en = "") else LocalizedTextDto(fa = text, en = text)
+        }
       }
       is JsonObject -> {
-        val fa = (element["fa"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
-        val en = (element["en"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        val unknownKey = element.keys.firstOrNull { it != "fa" && it != "en" }
+        if (unknownKey != null) {
+          diagnostics += errorDiag(
+            code = "INVALID_LOCALIZED_TEXT",
+            path = "$path.$unknownKey",
+            messageEn = "Unknown key '$unknownKey' in localized text at $path.",
+            messageFa = "کلید ناشناخته «$unknownKey» در متن دوزبانه در مسیر $path وجود دارد.",
+          )
+        }
+        val fa = (element["fa"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
+        val en = (element["en"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim().orEmpty()
         LocalizedTextDto(fa = fa, en = en)
       }
       else -> {
@@ -551,22 +649,65 @@ class ModularZipPackageValidator(
   private fun validateDeclaredAssets(
     assetsList: List<JsonElement>,
     availableAssets: Map<String, ExtractedZipAssetEntry>,
+    isV2: Boolean,
     diagnostics: MutableList<ImportValidationDiagnostic>,
-  ) {
-    if (assetsList.isEmpty()) return
+  ): ValidatedManifestAssets {
+    val byPath = linkedMapOf<String, DeclaredZipAsset>()
+    val byId = linkedMapOf<String, DeclaredZipAsset>()
+
+    if (assetsList.isEmpty()) {
+      availableAssets.keys.sorted().forEach { extra ->
+        diagnostics += errorDiag(
+          code = "UNLISTED_ASSET_FILE",
+          path = extra,
+          messageEn = "Asset '$extra' exists in ZIP but is not listed in manifest.json.assets.",
+          messageFa = "فایل «$extra» در آرشیو ZIP موجود است اما در فهرست assets مانیفست ثبت نشده است.",
+        )
+      }
+      return ValidatedManifestAssets(byPath, byId)
+    }
+
     val declaredPaths = mutableSetOf<String>()
+    val declaredAssetIds = mutableSetOf<String>()
 
     assetsList.forEachIndexed { idx, elem ->
       val aPath = "manifest.json.assets[$idx]"
       val descriptor = when (elem) {
-        is JsonPrimitive -> ManifestAssetDescriptorDto(path = elem.contentOrNull?.trim().orEmpty())
-        is JsonObject -> runCatching {
+        is JsonPrimitive -> {
+          if (isV2 || !elem.isString) {
+            diagnostics += errorDiag(
+              code = "MALFORMED_MANIFEST_ASSET",
+              path = aPath,
+              messageEn = "Asset descriptor at $aPath must be a valid asset metadata object.",
+              messageFa = "مشخصات فایل جانبی در مسیر $aPath نامعتبر است.",
+            )
+            return@forEachIndexed
+          }
+          ManifestAssetDescriptorDto(path = elem.content.trim())
+        }
+        is JsonObject -> try {
           strictJson.decodeFromJsonElement(ManifestAssetDescriptorDto.serializer(), elem)
-        }.getOrNull() ?: ManifestAssetDescriptorDto()
-        else -> ManifestAssetDescriptorDto()
+        } catch (e: SerializationException) {
+          diagnostics += errorDiag(
+            code = "MALFORMED_MANIFEST_ASSET",
+            path = aPath,
+            messageEn = "Asset descriptor at $aPath failed strict parsing: ${e.message?.take(180) ?: "Invalid asset descriptor"}.",
+            messageFa = "ساختار مشخصات فایل جانبی در مسیر $aPath نامعتبر است.",
+          )
+          return@forEachIndexed
+        }
+        else -> {
+          diagnostics += errorDiag(
+            code = "MALFORMED_MANIFEST_ASSET",
+            path = aPath,
+            messageEn = "Asset descriptor at $aPath must be an object.",
+            messageFa = "مشخصات فایل جانبی در مسیر $aPath نامعتبر است.",
+          )
+          return@forEachIndexed
+        }
       }
 
-      val targetPath = descriptor.path.trim().ifBlank { descriptor.file.trim() }.replace('\\', '/')
+      val targetPath = descriptor.file.trim().ifBlank { descriptor.path.trim() }.replace('\\', '/')
       if (targetPath.isEmpty() ||
         !targetPath.startsWith(ZipPackageContract.ASSETS_DIRECTORY) ||
         ContentPackageValidator.hasProhibitedUriOrTraversal(targetPath)
@@ -579,8 +720,52 @@ class ModularZipPackageValidator(
         )
         return@forEachIndexed
       }
+      if (!declaredPaths.add(targetPath)) {
+        diagnostics += errorDiag(
+          code = "DUPLICATE_ASSET_PATH",
+          path = aPath,
+          messageEn = "Duplicate declared asset path '$targetPath' in manifest.json.assets.",
+          messageFa = "مسیر فایل جانبی «$targetPath» در manifest.json تکراری است.",
+        )
+        return@forEachIndexed
+      }
 
-      declaredPaths += targetPath
+      val assetId = descriptor.assetId.trim()
+      if (isV2 && !ContentPackageValidator.isValidIdentifier(assetId)) {
+        diagnostics += errorDiag(
+          code = "INVALID_ASSET_ID",
+          path = "$aPath.assetId",
+          messageEn = "Asset '$targetPath' requires a valid non-empty assetId in Standard V2.",
+          messageFa = "فایل جانبی «$targetPath» در استاندارد نسخه ۲ باید دارای assetId معتبر باشد.",
+        )
+      } else if (assetId.isNotEmpty() && !declaredAssetIds.add(assetId)) {
+        diagnostics += errorDiag(
+          code = "DUPLICATE_ASSET_ID",
+          path = "$aPath.assetId",
+          messageEn = "Duplicate assetId '$assetId' in manifest.json.assets.",
+          messageFa = "شناسه فایل جانبی «$assetId» در manifest.json تکراری است.",
+        )
+      }
+
+      val mimeType = descriptor.mimeType.trim().lowercase(Locale.US)
+      if (isV2) {
+        if (mimeType !in ZipPackageContract.V2_ALLOWED_IMAGE_MIME_TYPES) {
+          diagnostics += errorDiag(
+            code = "INVALID_ASSET_MIME_TYPE",
+            path = "$aPath.mimeType",
+            messageEn = "Unsupported asset mimeType '${descriptor.mimeType}' for '$targetPath'. Allowed: ${ZipPackageContract.V2_ALLOWED_IMAGE_MIME_TYPES.joinToString(", ")}.",
+            messageFa = "نوع MIME فایل «$targetPath» پشتیبانی نمی‌شود (${descriptor.mimeType}). فقط image/png، image/jpeg و image/webp مجاز هستند.",
+          )
+        } else if (!extensionMatchesMimeType(targetPath, mimeType)) {
+          diagnostics += errorDiag(
+            code = "ASSET_MIME_EXTENSION_MISMATCH",
+            path = "$aPath.mimeType",
+            messageEn = "Asset file '$targetPath' extension does not match declared mimeType '$mimeType'.",
+            messageFa = "پسوند فایل «$targetPath» با mimeType اعلام‌شده ($mimeType) همخوانی ندارد.",
+          )
+        }
+      }
+
       val extracted = availableAssets[targetPath]
       if (extracted == null) {
         if (descriptor.required) {
@@ -594,22 +779,51 @@ class ModularZipPackageValidator(
         return@forEachIndexed
       }
 
-      val declaredSha = descriptor.sha256.trim()
-      if (declaredSha.isNotEmpty() && !declaredSha.equals(extracted.sha256Hex, ignoreCase = true)) {
+      val declaredSha = descriptor.sha256.trim().lowercase(Locale.US)
+      if (isV2 && !SHA256_HEX_REGEX.matches(declaredSha)) {
+        diagnostics += errorDiag(
+          code = "INVALID_ASSET_SHA256",
+          path = "$aPath.sha256",
+          messageEn = "Asset '$targetPath' requires a valid 64-character SHA-256 hex digest in manifest.json.",
+          messageFa = "امضای SHA-256 برای فایل «$targetPath» در manifest.json الزامی و نامعتبر است.",
+        )
+      } else if (declaredSha.isNotEmpty() && !declaredSha.equals(extracted.sha256Hex, ignoreCase = true)) {
         diagnostics += errorDiag(
           code = "ASSET_SHA256_MISMATCH",
-          path = aPath,
+          path = "$aPath.sha256",
           messageEn = "SHA-256 verification failed for asset '$targetPath'.",
           messageFa = "تطابق SHA-256 برای فایل «$targetPath» ناموفق بود.",
         )
       }
-      if (descriptor.byteSize != null && descriptor.byteSize > 0L && descriptor.byteSize != extracted.sizeBytes) {
+
+      val declaredSize = descriptor.sizeBytes ?: descriptor.byteSize
+      if (descriptor.sizeBytes != null && descriptor.byteSize != null && descriptor.sizeBytes != descriptor.byteSize) {
         diagnostics += errorDiag(
           code = "ASSET_SIZE_MISMATCH",
-          path = "$aPath.byteSize",
-          messageEn = "Byte size mismatch for asset '$targetPath' (declared ${descriptor.byteSize}, extracted ${extracted.sizeBytes}).",
+          path = "$aPath.sizeBytes",
+          messageEn = "Conflicting sizeBytes (${descriptor.sizeBytes}) and byteSize (${descriptor.byteSize}) for '$targetPath'.",
+          messageFa = "مقدار sizeBytes و byteSize برای فایل «$targetPath» متناقض است.",
+        )
+      } else if (declaredSize != null && declaredSize > 0L && declaredSize != extracted.sizeBytes) {
+        diagnostics += errorDiag(
+          code = "ASSET_SIZE_MISMATCH",
+          path = "$aPath.sizeBytes",
+          messageEn = "Byte size mismatch for asset '$targetPath' (declared $declaredSize, extracted ${extracted.sizeBytes}).",
           messageFa = "اندازه بایتی فایل «$targetPath» با مقدار ثبت‌شده در manifest.json مطابقت ندارد.",
         )
+      }
+
+      val validatedRecord = DeclaredZipAsset(
+        assetId = assetId,
+        relativePath = targetPath,
+        mimeType = mimeType,
+        sha256Hex = extracted.sha256Hex,
+        sizeBytes = extracted.sizeBytes,
+        usedBy = descriptor.usedBy.map { it.trim() }.filter { it.isNotEmpty() },
+      )
+      byPath[targetPath] = validatedRecord
+      if (assetId.isNotEmpty()) {
+        byId[assetId] = validatedRecord
       }
     }
 
@@ -621,6 +835,18 @@ class ModularZipPackageValidator(
         messageEn = "Asset '$extra' exists in ZIP but is not listed in manifest.json.assets.",
         messageFa = "فایل «$extra» در آرشیو ZIP موجود است اما در فهرست assets مانیفست ثبت نشده است.",
       )
+    }
+
+    return ValidatedManifestAssets(descriptorsByPath = byPath, descriptorsById = byId)
+  }
+
+  private fun extensionMatchesMimeType(path: String, mimeType: String): Boolean {
+    val lower = path.lowercase(Locale.US)
+    return when (mimeType) {
+      "image/png" -> lower.endsWith(".png")
+      "image/jpeg" -> lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+      "image/webp" -> lower.endsWith(".webp")
+      else -> false
     }
   }
 
