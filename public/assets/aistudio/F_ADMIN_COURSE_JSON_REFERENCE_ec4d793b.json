@@ -1,0 +1,262 @@
+{
+  "specification": {
+    "name": "F_ADMIN Course Content Package Standard",
+    "specId": "f_admin_course_package",
+    "specVersion": "1.0.0",
+    "languagePolicy": "fa-en",
+    "purpose": "Canonical reference format for authoring, validating, packaging, importing, updating, and maintaining the complete F ADMIN curriculum.",
+    "authoritativeRule": "This file defines the content and ZIP package contract. Before implementation, the app must inspect its existing Kotlin DTOs, serializers, validators, repositories, Room entities, and import pipeline. Map this specification to the existing implementation without breaking backward compatibility or inventing incompatible field names."
+  },
+  "package": {
+    "schemaVersion": 1,
+    "packageId": "f_admin_complete_curriculum",
+    "packageKey": "f_admin_curriculum",
+    "versionCode": 1,
+    "versionName": "1.0.0",
+    "minSupportedAppVersion": "1.0.0",
+    "title": {
+      "fa": "دوره جامع مدیریت حرفه‌ای اینستاگرام",
+      "en": "F ADMIN Professional Instagram Management Academy"
+    },
+    "description": {
+      "fa": "دوره جامع و مرحله‌ای آموزش مدیریت حرفه‌ای حساب‌های اینستاگرام.",
+      "en": "A comprehensive, progressive curriculum for professional Instagram account management."
+    },
+    "changelog": [
+      {
+        "versionCode": 1,
+        "versionName": "1.0.0",
+        "notes": {
+          "fa": "نسخه اولیه ساختار مرجع دوره.",
+          "en": "Initial curriculum reference structure."
+        }
+      }
+    ],
+    "contentFormat": "modular-json-in-zip",
+    "manifestFile": "manifest.json",
+    "moduleDirectory": "modules/",
+    "assetDirectory": "assets/"
+  },
+  "zipContract": {
+    "fileExtension": ".zip",
+    "requiredRootFiles": ["manifest.json"],
+    "requiredDirectories": ["modules/"],
+    "recommendedDirectoryLayout": [
+      "manifest.json",
+      "modules/module_01.json",
+      "modules/module_02.json",
+      "...",
+      "modules/module_12.json",
+      "assets/"
+    ],
+    "rules": [
+      "The manifest is the single entry point and lists every module file, its moduleId, order, version, byte size when available, and SHA-256 digest.",
+      "Every module is a standalone UTF-8 JSON file and must validate before import.",
+      "The app must reject missing, duplicate, unlisted, path-traversal, encrypted, or unsupported archive entries.",
+      "The app must never execute content from the ZIP. Content is data only.",
+      "The app must stage and validate the entire package before committing any changes.",
+      "A failed validation or database transaction must leave the previously installed curriculum unchanged.",
+      "The app must preserve learner progress, assessment attempts and snapshots, bookmarks, notes, reminders, study plans, and preferences during compatible content updates.",
+      "The app must support importing the existing single-JSON package format as well as the new ZIP format unless an explicit migration plan is approved."
+    ],
+    "securityLimits": {
+      "maxArchiveBytes": 20971520,
+      "maxTotalUncompressedBytes": 52428800,
+      "maxEntryCount": 256,
+      "maxSingleJsonBytes": 10485760,
+      "maxCompressionRatio": 100,
+      "allowedEntryExtensions": [".json", ".png", ".jpg", ".jpeg", ".webp", ".svg"],
+      "rejectAbsolutePaths": true,
+      "rejectParentDirectoryTraversal": true,
+      "rejectSymlinks": true,
+      "rejectEncryptedEntries": true,
+      "strictUtf8": true,
+      "verifySha256": true
+    }
+  },
+  "manifestExample": {
+    "schemaVersion": 1,
+    "packageId": "f_admin_complete_curriculum",
+    "packageKey": "f_admin_curriculum",
+    "versionCode": 1,
+    "versionName": "1.0.0",
+    "minSupportedAppVersion": "1.0.0",
+    "title": {
+      "fa": "دوره جامع مدیریت حرفه‌ای اینستاگرام",
+      "en": "F ADMIN Professional Instagram Management Academy"
+    },
+    "description": {
+      "fa": "محتوای کامل دوره F ADMIN.",
+      "en": "Complete F ADMIN course content."
+    },
+    "changelog": [],
+    "courseId": "f_admin_instagram_mastery",
+    "courseVersion": "1.0.0",
+    "modules": [
+      {
+        "moduleId": "M01",
+        "order": 1,
+        "file": "modules/module_01.json",
+        "version": 1,
+        "sha256": "REPLACE_WITH_REAL_SHA256",
+        "required": true
+      }
+    ],
+    "assets": []
+  },
+  "courseStructure": {
+    "courseId": "f_admin_instagram_mastery",
+    "title": {
+      "fa": "دوره جامع مدیریت حرفه‌ای اینستاگرام",
+      "en": "Professional Instagram Management"
+    },
+    "description": {
+      "fa": "آموزش جامع از شناخت پایه تا مدیریت حرفه‌ای و تحلیل عملکرد حساب‌های اینستاگرام.",
+      "en": "A complete learning path from platform fundamentals to professional account operations and analytics."
+    },
+    "stages": [
+      {"stageId": "S01", "order": 1, "title": {"fa": "شناخت اکوسیستم", "en": "Understanding the Ecosystem"}, "moduleIds": ["M01", "M02"]},
+      {"stageId": "S02", "order": 2, "title": {"fa": "راه‌اندازی و استراتژی حساب", "en": "Account Setup and Strategy"}, "moduleIds": ["M03", "M04"]},
+      {"stageId": "S03", "order": 3, "title": {"fa": "اجرا و مدیریت محتوا", "en": "Content Execution and Management"}, "moduleIds": ["M05", "M06"]},
+      {"stageId": "S04", "order": 4, "title": {"fa": "تعامل، رشد و جذب مخاطب", "en": "Engagement, Growth and Audience Acquisition"}, "moduleIds": ["M07", "M08"]},
+      {"stageId": "S05", "order": 5, "title": {"fa": "عملیات حرفه‌ای و تسلط", "en": "Professional Operations and Mastery"}, "moduleIds": ["M09", "M10", "M11", "M12"]}
+    ],
+    "modules": [
+      {"moduleId": "M01", "order": 1, "title": {"fa": "شناخت و تسلط بر اکوسیستم اینستاگرام", "en": "Understanding the Instagram Ecosystem"}, "file": "modules/module_01.json"},
+      {"moduleId": "M02", "order": 2, "title": {"fa": "الگوریتم و سیستم توزیع محتوا", "en": "Algorithms and Content Distribution"}, "file": "modules/module_02.json"},
+      {"moduleId": "M03", "order": 3, "title": {"fa": "راه‌اندازی و بهینه‌سازی پیج", "en": "Account Setup and Optimization"}, "file": "modules/module_03.json"},
+      {"moduleId": "M04", "order": 4, "title": {"fa": "استراتژی و برنامه‌ریزی محتوا", "en": "Content Strategy and Planning"}, "file": "modules/module_04.json"},
+      {"moduleId": "M05", "order": 5, "title": {"fa": "تسلط بر قالب‌ها و امکانات محتوایی", "en": "Content Formats and Features"}, "file": "modules/module_05.json"},
+      {"moduleId": "M06", "order": 6, "title": {"fa": "عملیات اجرایی و مدیریت محتوا", "en": "Content Operations and Management"}, "file": "modules/module_06.json"},
+      {"moduleId": "M07", "order": 7, "title": {"fa": "مدیریت مخاطب و جامعه", "en": "Audience and Community Management"}, "file": "modules/module_07.json"},
+      {"moduleId": "M08", "order": 8, "title": {"fa": "رشد، بازاریابی و جذب مخاطب", "en": "Growth, Marketing and Audience Acquisition"}, "file": "modules/module_08.json"},
+      {"moduleId": "M09", "order": 9, "title": {"fa": "فروش و تبدیل مخاطب به مشتری", "en": "Sales and Audience Conversion"}, "file": "modules/module_09.json"},
+      {"moduleId": "M10", "order": 10, "title": {"fa": "تحلیل داده و گزارش‌دهی", "en": "Analytics and Reporting"}, "file": "modules/module_10.json"},
+      {"moduleId": "M11", "order": 11, "title": {"fa": "مدیریت چند پیج و عملیات ادمینی", "en": "Multi-Account and Admin Operations"}, "file": "modules/module_11.json"},
+      {"moduleId": "M12", "order": 12, "title": {"fa": "امنیت، سیاست‌ها و مدیریت بحران", "en": "Security, Policies and Crisis Management"}, "file": "modules/module_12.json"}
+    ]
+  },
+  "moduleFileTemplate": {
+    "schemaVersion": 1,
+    "courseId": "f_admin_instagram_mastery",
+    "moduleId": "M01",
+    "moduleVersion": 1,
+    "order": 1,
+    "title": {"fa": "عنوان ماژول", "en": "Module Title"},
+    "description": {"fa": "توضیح ماژول", "en": "Module description"},
+    "learningStageId": "S01",
+    "learningObjectives": {"fa": [], "en": []},
+    "prerequisites": [],
+    "chapters": [
+      {
+        "chapterId": "M01-C01",
+        "order": 1,
+        "title": {"fa": "عنوان فصل", "en": "Chapter Title"},
+        "description": {"fa": "توضیح فصل", "en": "Chapter description"},
+        "learningObjectives": {"fa": [], "en": []},
+        "estimatedMinutes": 0,
+        "lessons": [
+          {
+            "lessonId": "M01-C01-L01",
+            "order": 1,
+            "title": {"fa": "عنوان درس", "en": "Lesson Title"},
+            "estimatedMinutes": 45,
+            "difficulty": "professional_mastery",
+            "learningObjectives": {"fa": [], "en": []},
+            "sections": [
+              {
+                "sectionId": "M01-C01-L01-S01",
+                "order": 1,
+                "heading": {"fa": "عنوان بخش", "en": "Section heading"},
+                "blocks": [
+                  {"type": "paragraph", "text": {"fa": "متن آموزشی کامل.", "en": "Complete lesson text."}},
+                  {"type": "bullet_list", "items": {"fa": [], "en": []}},
+                  {"type": "numbered_list", "items": {"fa": [], "en": []}},
+                  {"type": "callout", "variant": "key_point", "text": {"fa": "نکته کلیدی", "en": "Key point"}},
+                  {"type": "table", "columns": {"fa": [], "en": []}, "rows": []},
+                  {"type": "example", "title": {"fa": "مثال", "en": "Example"}, "content": {"fa": "", "en": ""}},
+                  {"type": "case_study", "title": {"fa": "مطالعه موردی", "en": "Case study"}, "scenario": {"fa": "", "en": ""}, "analysis": {"fa": "", "en": ""}},
+                  {"type": "quote", "text": {"fa": "", "en": ""}, "attribution": ""}
+                ]
+              }
+            ],
+            "glossary": [
+              {"termId": "G001", "term": "Social Network", "translation": {"fa": "شبکه اجتماعی", "en": "Social Network"}, "definition": {"fa": "تعریف دقیق فارسی", "en": "Precise English definition"}}
+            ],
+            "keyTakeaways": {"fa": [], "en": []},
+            "practicalExercises": [
+              {"exerciseId": "EX01", "title": {"fa": "عنوان تمرین", "en": "Exercise title"}, "instructions": {"fa": [], "en": []}, "evaluationCriteria": [], "maxScore": 100}
+            ],
+            "references": [
+              {"referenceId": "REF001", "title": "Source title", "publisher": "Publisher", "url": "https://example.com", "sourceType": "official|research|book|article", "accessedAt": "YYYY-MM-DD", "notes": {"fa": "نکته درباره منبع", "en": "Source note"}}
+            ],
+            "assessment": {
+              "assessmentId": "M01-C01-L01-QZ",
+              "type": "lesson_quiz",
+              "questionCount": 20,
+              "difficultyDistribution": {"easy": 4, "medium": 6, "difficult": 4, "challenging": 6},
+              "questions": [
+                {"questionId": "Q001", "difficulty": "easy", "prompt": {"fa": "متن سؤال", "en": "Question text"}, "options": [{"optionId": "A", "text": {"fa": "گزینه اول", "en": "Option A"}}, {"optionId": "B", "text": {"fa": "گزینه دوم", "en": "Option B"}}, {"optionId": "C", "text": {"fa": "گزینه سوم", "en": "Option C"}}, {"optionId": "D", "text": {"fa": "گزینه چهارم", "en": "Option D"}}], "correctOptionId": "A", "explanation": {"fa": "دلیل پاسخ صحیح", "en": "Explanation"}}
+              ]
+            }
+          }
+        ],
+        "chapterExam": {
+          "assessmentId": "M01-C01-EXAM",
+          "type": "chapter_exam",
+          "questionCount": 30,
+          "difficultyDistribution": {"easy": 6, "medium": 9, "difficult": 6, "challenging": 9},
+          "questions": []
+        }
+      }
+    ]
+  },
+  "contentRules": {
+    "bilingual": "All learner-facing titles, explanations, lesson blocks, exercises, glossary definitions, questions, options, feedback, and key takeaways must provide both fa and en values. Do not leave one language empty or use machine-like placeholder text in final course content.",
+    "depth": "Professional mastery. Lessons must be comprehensive, accurate, practical, structured, and sufficiently detailed. Avoid filler, repetition, shallow summaries, and unsupported claims.",
+    "lessonAssessment": {"exactQuestionCount": 20, "difficultyDistribution": {"easy": 4, "medium": 6, "difficult": 4, "challenging": 6}, "optionsPerQuestion": 4, "correctAnswersPerQuestion": 1},
+    "chapterAssessment": {"exactQuestionCount": 30, "difficultyDistribution": {"easy": 6, "medium": 9, "difficult": 6, "challenging": 9}, "optionsPerQuestion": 4, "correctAnswersPerQuestion": 1},
+    "assessmentQuality": [
+      "Questions must test the actual lesson or chapter objectives.",
+      "Do not use ambiguous questions or multiple defensible correct answers.",
+      "Distractors must be plausible and educationally meaningful.",
+      "Do not reveal the correct answer through option wording or length.",
+      "Every question must include a concise explanation in Persian and English.",
+      "Question IDs must be unique within the course package."
+    ],
+    "references": [
+      "Prefer primary sources, official platform documentation, peer-reviewed research, and reputable publications.",
+      "Cite factual claims, distinguish facts from analysis, and include access/verification dates for changeable information.",
+      "Never fabricate books, authors, quotations, URLs, studies, statistics, or source details."
+    ],
+    "contentIntegrity": [
+      "Do not silently remove, shorten, or paraphrase approved lesson content during JSON conversion.",
+      "Avoid duplication between lessons and modules; use cross-references where a concept is taught in depth elsewhere.",
+      "Keep IDs stable across compatible content updates so learner progress can be preserved.",
+      "Do not mark a module or lesson complete merely because it exists in the package."
+    ]
+  },
+  "updatePolicy": {
+    "versioning": "Use increasing versionCode for each package update. versionName follows semantic versioning where practical.",
+    "stableIdentifiers": true,
+    "preserveProgress": true,
+    "updateModes": ["add_new_content", "revise_existing_content", "correct_errors"],
+    "deletionPolicy": "Do not delete previously imported lessons, questions, or identifiers if learner records reference them. Use explicit deprecation metadata and preserve historical assessment snapshots.",
+    "atomicImport": true,
+    "duplicateHandling": "Same packageId and versionCode with identical content may be treated as already installed; same versionCode with different hashes must be rejected as a package conflict."
+  },
+  "validationChecklist": [
+    "Validate ZIP structure and security limits before extraction.",
+    "Validate manifest schema and supported app version.",
+    "Verify every listed module file exists and matches its SHA-256 digest.",
+    "Reject duplicate module IDs, chapter IDs, lesson IDs, section IDs, question IDs, and reference IDs where uniqueness is required.",
+    "Validate all 12 module IDs and their declared ordering for a complete-course package.",
+    "Validate required Persian and English fields.",
+    "Validate all lesson and chapter assessment counts, difficulty distributions, four options, and exactly one correct option.",
+    "Validate all local asset references and reject paths escaping the package asset directory.",
+    "Show an import preview including package name, version, module/chapter/lesson counts, and any update impact.",
+    "Commit all validated content in a single atomic database transaction or an equivalent recoverable process.",
+    "Report actionable validation errors without partially importing the package."
+  ],
+  "importantCompatibilityNote": "This reference is a content/package contract, not permission to rewrite the app architecture. AI Studio must inspect and reuse the app's current schemaVersion=1 package contract, validators, import engine, Room schema v7, and progress-preservation behavior. Implement ZIP support as a secure container layer that extracts manifest and module JSON data into the existing validated import pipeline. Preserve existing single-JSON import compatibility. If any proposed field cannot map cleanly to the current app model, report the exact mismatch and propose the smallest backward-compatible change before coding."
+}

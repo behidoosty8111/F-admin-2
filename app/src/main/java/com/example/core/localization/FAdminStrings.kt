@@ -400,6 +400,9 @@ interface FAdminStrings {
   val jsonImportUpdatingBody: String
   val jsonImportFileInfoTitle: String
   val jsonImportFileNameLabel: String
+  val jsonImportFileFormatLabel: String
+  val jsonImportFormatZipBadge: String
+  val jsonImportFormatJsonBadge: String
   val jsonImportFileSizeLabel: String
   val jsonImportFileMimeLabel: String
   val jsonImportFileChecksumLabel: String
@@ -593,6 +596,7 @@ object EnglishFAdminStrings : FAdminStrings {
     when (difficulty.trim().lowercase()) {
       "intermediate" -> "Intermediate"
       "advanced" -> "Advanced"
+      "professional_mastery" -> "Professional Mastery"
       else -> "Beginner"
     }
   }
@@ -862,32 +866,35 @@ object EnglishFAdminStrings : FAdminStrings {
   override val contentRevisionVersionLabel: (Int?, Int) -> String = { prev, version ->
     if (prev != null) "v$prev → v$version" else "v$version"
   }
-  override val jsonImportTitle = "Import JSON Package"
-  override val jsonImportSubtitle = "Offline SAF file picker, diff preview, and atomic Room updates"
-  override val jsonImportPhase3Title = "Offline JSON Curriculum Package Engine"
-  override val jsonImportPhase3Body = "Select a .json curriculum package from your device. F ADMIN validates structure, blocks, assessments, and version compatibility before writing any records."
+  override val jsonImportTitle = "Import & Update Course Package"
+  override val jsonImportSubtitle = "SAF .zip / .json picker, diff preview, and atomic Room updates"
+  override val jsonImportPhase3Title = "Offline ZIP & JSON Course Import Engine"
+  override val jsonImportPhase3Body = "Select an official modular .zip course archive (manifest + modules + assets) or a legacy .json package. F ADMIN verifies security boundaries, UTF-8, SHA-256, schema, assessments, and version compatibility before importing."
   override val jsonImportSafNoticeTitle = "Privacy-First Storage Access Framework"
-  override val jsonImportSafNoticeBody = "Files are read strictly through Android's system document picker (SAF) up to 20 MiB with UTF-8 and SHA-256 verification. Zero network or broad storage permissions are used."
+  override val jsonImportSafNoticeBody = "Files are read strictly through Android's system document picker (SAF) up to 20 MiB with Zip-Slip/Zip-Bomb defense, strict UTF-8, and SHA-256 verification. Zero network or broad storage permissions are used."
   override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "Schema v$majorVersion" }
   override val jsonImportSafReadyBadge = "SAF Ready"
   override val jsonImportChecklistTitle = "Validation & Update Guarantees"
   override val jsonImportChecklistItems = listOf(
-    "Strict UTF-8 decoding and 20 MiB bounded offline file reading",
+    "Zip Slip, Zip Bomb & symlink protection with strict UTF-8 and SHA-256 verification up to 20 MiB",
     "Complete hierarchy, block-type, and 20Q/30Q assessment validation before DB writes",
     "Deterministic diff preview (New, Modified, Unchanged, Removed, Deprecated, Conflicts) before applying updates",
     "Atomic Room transactions that roll back completely on any failure",
     "Existing learner progress, attempts, snapshots, notes, bookmarks, and reminders remain preserved",
   )
-  override val jsonImportSelectFileAction = "Select JSON File (SAF)"
+  override val jsonImportSelectFileAction = "Select Course File (.ZIP / .JSON)"
   override val jsonImportChooseAnotherAction = "Choose Another File"
-  override val jsonImportValidatingTitle = "Validating JSON Package..."
-  override val jsonImportValidatingBody = "Checking UTF-8 encoding, version compatibility, diff entries, content blocks, and assessments."
+  override val jsonImportValidatingTitle = "Validating Course Package..."
+  override val jsonImportValidatingBody = "Checking archive security, SHA-256, UTF-8 encoding, version compatibility, diff entries, content blocks, and assessments."
   override val jsonImportImportingTitle = "Installing Curriculum Package..."
   override val jsonImportImportingBody = "Writing validated package records inside an atomic local Room transaction."
   override val jsonImportUpdatingTitle = "Applying Curriculum Package Update..."
   override val jsonImportUpdatingBody = "Applying version diff atomically while preserving learner progress and historical assessment snapshots."
   override val jsonImportFileInfoTitle = "Selected File Metadata"
   override val jsonImportFileNameLabel = "File Name"
+  override val jsonImportFileFormatLabel = "Package Format"
+  override val jsonImportFormatZipBadge = "Official ZIP Archive"
+  override val jsonImportFormatJsonBadge = "Single JSON Package"
   override val jsonImportFileSizeLabel = "File Size"
   override val jsonImportFileMimeLabel = "MIME Type"
   override val jsonImportFileChecksumLabel = "SHA-256"
@@ -1006,6 +1013,9 @@ object EnglishFAdminStrings : FAdminStrings {
       "FILE_TOO_LARGE" -> "File exceeds 20 MB limit"
       "INVALID_UTF8" -> "Invalid UTF-8 encoding"
       "IO_ERROR" -> "Local file read error"
+      "ZIP_INVALID_ARCHIVE" -> "Invalid or corrupted ZIP archive"
+      "ZIP_SECURITY_VIOLATION" -> "Blocked ZIP security violation"
+      "ZIP_MISSING_ENTRY" -> "Required file missing from ZIP archive"
       else -> codeName
     }
   }
@@ -1120,6 +1130,7 @@ object PersianFAdminStrings : FAdminStrings {
     when (difficulty.trim().lowercase()) {
       "intermediate" -> "متوسط"
       "advanced" -> "پیشرفته"
+      "professional_mastery" -> "تسلط حرفه‌ای"
       else -> "مبتدی"
     }
   }
@@ -1389,32 +1400,35 @@ object PersianFAdminStrings : FAdminStrings {
   override val contentRevisionVersionLabel: (Int?, Int) -> String = { prev, version ->
     if (prev != null) "نسخه $prev ← نسخه $version" else "نسخه $version"
   }
-  override val jsonImportTitle = "ورود و به‌روزرسانی بسته JSON"
-  override val jsonImportSubtitle = "انتخاب فایل با SAF، پیش‌نمایش تغییرات و به‌روزرسانی تراکنشی در Room"
-  override val jsonImportPhase3Title = "موتور آفلاین ورود و به‌روزرسانی بسته JSON"
-  override val jsonImportPhase3Body = "یک فایل بسته آموزشی .json را از دستگاه خود انتخاب کنید. F ADMIN پیش از ذخیره، ساختار، بلوک‌ها، آزمون‌ها و سازگاری نسخه را بررسی می‌کند."
+  override val jsonImportTitle = "ورود و به‌روزرسانی بسته آموزشی"
+  override val jsonImportSubtitle = "انتخاب فایل .zip / .json با SAF، پیش‌نمایش و به‌روزرسانی تراکنشی در Room"
+  override val jsonImportPhase3Title = "موتور آفلاین ورود بسته‌های ZIP و JSON"
+  override val jsonImportPhase3Body = "یک فایل آرشیو رسمی .zip (شامل manifest، ماژول‌ها و تصاویر) یا یک فایل .json را انتخاب کنید. F ADMIN پیش از ثبت، امنیت فایل، UTF-8، SHA-256، ساختار، آزمون‌ها و سازگاری نسخه را بررسی می‌کند."
   override val jsonImportSafNoticeTitle = "معماری امن بدون مجوز دسترسی کل حافظه"
-  override val jsonImportSafNoticeBody = "فایل‌ها تنها با انتخاب مستقیم شما از طریق انتخابگر رسمی سیستم (SAF) تا سقف ۲۰ مگابایت با بررسی UTF-8 و SHA-256 خوانده می‌شوند."
+  override val jsonImportSafNoticeBody = "فایل‌ها تنها با انتخاب مستقیم شما از طریق انتخابگر رسمی سیستم (SAF) تا سقف ۲۰ مگابایت با محافظت در برابر Zip Slip و Zip Bomb، بررسی UTF-8 و SHA-256 خوانده می‌شوند."
   override val jsonImportSchemaVersionBadge: (Int) -> String = { majorVersion -> "ساختار نسخه $majorVersion" }
   override val jsonImportSafReadyBadge = "آماده برای SAF"
   override val jsonImportChecklistTitle = "تضمین‌های اعتبارسنجی و به‌روزرسانی"
   override val jsonImportChecklistItems = listOf(
-    "رمزگشایی دقیق UTF-8 و سقف ایمن ۲۰ مگابایت بدون نیاز به اینترنت",
+    "محافظت در برابر Zip Slip، Zip Bomb و لینک‌های مخرب با بررسی UTF-8 و SHA-256 تا سقف ۲۰ مگابایت",
     "اعتبارسنجی کامل سلسله‌مراتب، بلوک‌های محتوا و آزمون‌های ۲۰ و ۳۰ سوالی پیش از ثبت",
     "محاسبه و پیش‌نمایش دقیق تغییرات (جدید، ویرایش‌شده، بدون تغییر، حذف‌شده، منقضی‌شده، تداخل)",
     "تراکنش اتمی Room با بازگشت کامل تغییرات در صورت بروز خطا",
     "حفظ کامل پیشرفت یادگیری، سوابق آزمون‌ها، یادداشت‌ها، نشانک‌ها و یادآورهای کاربر",
   )
-  override val jsonImportSelectFileAction = "انتخاب فایل JSON (SAF)"
+  override val jsonImportSelectFileAction = "انتخاب فایل دوره (.ZIP / .JSON)"
   override val jsonImportChooseAnotherAction = "انتخاب فایل دیگر"
-  override val jsonImportValidatingTitle = "در حال اعتبارسنجی بسته JSON..."
-  override val jsonImportValidatingBody = "بررسی رمزگذاری UTF-8، سازگاری نسخه، محاسبه تغییرات، بلوک‌های درس و استاندارد آزمون‌ها."
+  override val jsonImportValidatingTitle = "در حال اعتبارسنجی بسته آموزشی..."
+  override val jsonImportValidatingBody = "بررسی امنیت آرشیو، امضای SHA-256، رمزگذاری UTF-8، سازگاری نسخه، بلوک‌های درس و استاندارد آزمون‌ها."
   override val jsonImportImportingTitle = "در حال نصب بسته آموزشی..."
   override val jsonImportImportingBody = "ذخیره‌سازی تراکنشی و ایمن اطلاعات تاییدشده در پایگاه‌داده محلی Room."
   override val jsonImportUpdatingTitle = "در حال اعمال به‌روزرسانی بسته..."
   override val jsonImportUpdatingBody = "اعمال تراکنشی تغییرات نسخه همراه با حفظ کامل پیشرفت و سوابق تاریخی آزمون‌های کاربر."
   override val jsonImportFileInfoTitle = "مشخصات فایل انتخاب‌شده"
   override val jsonImportFileNameLabel = "نام فایل"
+  override val jsonImportFileFormatLabel = "قالب بسته"
+  override val jsonImportFormatZipBadge = "بسته رسمی ZIP"
+  override val jsonImportFormatJsonBadge = "بسته تک‌فایلی JSON"
   override val jsonImportFileSizeLabel = "حجم فایل"
   override val jsonImportFileMimeLabel = "نوع MIME"
   override val jsonImportFileChecksumLabel = "امضای SHA-256"
@@ -1533,6 +1547,9 @@ object PersianFAdminStrings : FAdminStrings {
       "FILE_TOO_LARGE" -> "حجم فایل بیش از ۲۰ مگابایت است"
       "INVALID_UTF8" -> "کدگذاری UTF-8 نامعتبر است"
       "IO_ERROR" -> "خطای خواندن فایل محلی"
+      "ZIP_INVALID_ARCHIVE" -> "فایل آرشیو ZIP نامعتبر یا خراب است"
+      "ZIP_SECURITY_VIOLATION" -> "نقض امنیت آرشیو ZIP شناسایی و مسدود شد"
+      "ZIP_MISSING_ENTRY" -> "فایل ضروری در آرشیو ZIP یافت نشد"
       else -> codeName
     }
   }

@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -24,6 +25,9 @@ enum class SafReadErrorCode {
   FILE_TOO_LARGE,
   INVALID_UTF8,
   IO_ERROR,
+  ZIP_INVALID_ARCHIVE,
+  ZIP_SECURITY_VIOLATION,
+  ZIP_MISSING_ENTRY,
 }
 
 sealed interface SafReadResult {
@@ -40,6 +44,17 @@ sealed interface SafReadResult {
   ) : SafReadResult
 }
 
+sealed interface SafPackageReadResult {
+  data class SingleJson(val metadata: SafSelectedFileMetadata) : SafPackageReadResult
+
+  data class ModularZip(
+    val extractedPackage: ExtractedZipPackageData,
+    val metadata: SafSelectedFileMetadata,
+  ) : SafPackageReadResult
+
+  data class Failure(val failure: SafReadResult.Failure) : SafPackageReadResult
+}
+
 interface SafJsonFileReader {
   suspend fun readJsonFile(
     uri: Uri,
@@ -47,9 +62,13 @@ interface SafJsonFileReader {
   ): SafReadResult
 }
 
+interface SafPackageReader : SafJsonFileReader {
+  suspend fun readPackageFile(uri: Uri): SafPackageReadResult
+}
+
 class AndroidSafJsonFileReader(
   context: Context,
-) : SafJsonFileReader {
+) : SafPackageReader {
 
   private val appContext = context.applicationContext
 
@@ -217,8 +236,186 @@ class AndroidSafJsonFileReader(
         sizeBytes = rawBytes.size.toLong(),
         sha256Checksum = checksum,
         rawJson = decodedText,
+        sourceFormat = ContentPackageContract.FORMAT_SINGLE_JSON,
       )
     )
+  }
+
+  override suspend fun readPackageFile(uri: Uri): SafPackageReadResult = withContext(Dispatchers.IO) {
+    val uriString = uri.toString()
+    val scheme = uri.scheme?.lowercase(Locale.US).orEmpty()
+    if (scheme != "content" && scheme != "file") {
+      return@withContext SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.REMOTE_OR_UNSUPPORTED_URI,
+          uriString = uriString,
+          displayName = uri.lastPathSegment ?: "unknown",
+          mimeType = null,
+          sizeBytes = null,
+          messageEn = "Only local offline device files selected via SAF are allowed (unsupported URI scheme '$scheme').",
+          messageFa = "تنها فایل‌های آفلاین محلی انتخاب‌شده از طریق مرورگر فایل سیستم پشتیبانی می‌شوند.",
+        )
+      )
+    }
+
+    val resolver = appContext.contentResolver
+    val queriedMeta = queryOpenableMetadata(uri)
+    val displayName = queriedMeta.displayName
+      ?.takeIf { it.isNotBlank() }
+      ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+      ?: "package"
+    val mimeType = runCatching { resolver.getType(uri) }.getOrNull()?.lowercase(Locale.US)
+    val reportedSize = queriedMeta.sizeBytes
+
+    return@withContext when {
+      isSupportedZipType(displayName = displayName, mimeType = mimeType) -> {
+        readZipPackage(
+          uri = uri,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          reportedSize = reportedSize,
+        )
+      }
+      isSupportedJsonType(displayName = displayName, mimeType = mimeType) -> {
+        when (val jsonRes = readJsonFile(uri)) {
+          is SafReadResult.Success -> SafPackageReadResult.SingleJson(jsonRes.metadata)
+          is SafReadResult.Failure -> SafPackageReadResult.Failure(jsonRes)
+        }
+      }
+      else -> {
+        SafPackageReadResult.Failure(
+          SafReadResult.Failure(
+            errorCode = SafReadErrorCode.UNSUPPORTED_FILE_TYPE,
+            uriString = uriString,
+            displayName = displayName,
+            mimeType = mimeType,
+            sizeBytes = reportedSize,
+            messageEn = "Unsupported file type for '$displayName' (${mimeType ?: "unknown MIME"}). Select a .zip or .json course package.",
+            messageFa = "فرمت فایل «$displayName» پشتیبانی نمی‌شود. لطفاً یک فایل دوره با پسوند .zip یا .json انتخاب کنید.",
+          )
+        )
+      }
+    }
+  }
+
+  private fun readZipPackage(
+    uri: Uri,
+    uriString: String,
+    displayName: String,
+    mimeType: String?,
+    reportedSize: Long?,
+  ): SafPackageReadResult {
+    val maxArchiveBytes = ZipPackageContract.MAX_ARCHIVE_BYTES
+    if (reportedSize != null && reportedSize == 0L) {
+      return SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.EMPTY_FILE,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = 0L,
+          messageEn = "Selected ZIP archive '$displayName' is empty (0 bytes).",
+          messageFa = "فایل ZIP انتخاب‌شده «$displayName» خالی است (۰ بایت).",
+        )
+      )
+    }
+    if (reportedSize != null && reportedSize > maxArchiveBytes) {
+      return SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.FILE_TOO_LARGE,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = reportedSize,
+          messageEn = "Selected ZIP archive '$displayName' exceeds the ${maxArchiveBytes / (1024 * 1024)} MiB offline safety limit.",
+          messageFa = "حجم فایل ZIP «$displayName» از سقف مجاز ${maxArchiveBytes / (1024 * 1024)} مگابایت بیشتر است.",
+        )
+      )
+    }
+
+    val stagingParent = File(appContext.cacheDir, "fadmin_zip_staging")
+    val extractor = SafeZipPackageExtractor(stagingParentDir = stagingParent)
+    return try {
+      val extraction = appContext.contentResolver.openInputStream(uri)?.use { input ->
+        extractor.extractFromStream(input)
+      } ?: return SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.FILE_NOT_FOUND,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = reportedSize,
+          messageEn = "Unable to open '$displayName'. The file stream is unavailable or no longer exists.",
+          messageFa = "باز کردن فایل «$displayName» ممکن نیست. فایل در دسترس نیست یا حذف شده است.",
+        )
+      )
+
+      when (extraction) {
+        is ZipExtractionResult.Failure -> SafPackageReadResult.Failure(
+          SafReadResult.Failure(
+            errorCode = extraction.errorCode,
+            uriString = uriString,
+            displayName = displayName,
+            mimeType = mimeType,
+            sizeBytes = reportedSize,
+            messageEn = extraction.messageEn,
+            messageFa = extraction.messageFa,
+          )
+        )
+        is ZipExtractionResult.Success -> {
+          val data = extraction.data
+          SafPackageReadResult.ModularZip(
+            extractedPackage = data,
+            metadata = SafSelectedFileMetadata(
+              uriString = uriString,
+              displayName = displayName,
+              mimeType = mimeType ?: "application/zip",
+              sizeBytes = data.archiveSizeBytes,
+              sha256Checksum = data.archiveSha256Hex,
+              rawJson = data.manifestEntry.rawJson,
+              sourceFormat = ContentPackageContract.FORMAT_MODULAR_ZIP,
+            ),
+          )
+        }
+      }
+    } catch (_: SecurityException) {
+      SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.PERMISSION_DENIED,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = reportedSize,
+          messageEn = "Access permission to '$displayName' was revoked or denied by the system.",
+          messageFa = "مجوز دسترسی به فایل «$displayName» توسط سیستم لغو یا رد شده است.",
+        )
+      )
+    } catch (_: FileNotFoundException) {
+      SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.FILE_NOT_FOUND,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = reportedSize,
+          messageEn = "File '$displayName' could not be found.",
+          messageFa = "فایل «$displayName» یافت نشد.",
+        )
+      )
+    } catch (e: IOException) {
+      SafPackageReadResult.Failure(
+        SafReadResult.Failure(
+          errorCode = SafReadErrorCode.IO_ERROR,
+          uriString = uriString,
+          displayName = displayName,
+          mimeType = mimeType,
+          sizeBytes = reportedSize,
+          messageEn = "Failed to read ZIP package '$displayName': ${e.message ?: "I/O error"}.",
+          messageFa = "خواندن فایل ZIP «$displayName» با خطای ورودی/خروجی متوقف شد.",
+        )
+      )
+    }
   }
 
   private data class OpenableQueryMeta(
@@ -270,6 +467,13 @@ class AndroidSafJsonFileReader(
       "application/vnd.api+json",
     )
 
+    private val ALLOWED_EXPLICIT_ZIP_MIME_TYPES = setOf(
+      "application/zip",
+      "application/x-zip-compressed",
+      "application/x-zip",
+      "multipart/x-zip",
+    )
+
     private val AMBIGUOUS_FALLBACK_MIME_TYPES = setOf(
       "text/plain",
       "application/octet-stream",
@@ -285,6 +489,20 @@ class AndroidSafJsonFileReader(
         normalizedMime == null || normalizedMime.isEmpty() -> !hasOtherExtension
         normalizedMime in ALLOWED_EXPLICIT_JSON_MIME_TYPES -> !hasOtherExtension
         normalizedMime in AMBIGUOUS_FALLBACK_MIME_TYPES -> hasJsonExt
+        else -> false
+      }
+    }
+
+    fun isSupportedZipType(displayName: String, mimeType: String?): Boolean {
+      val lowerName = displayName.trim().lowercase(Locale.US)
+      val hasZipExt = lowerName.endsWith(".zip")
+      val hasOtherExtension = lowerName.contains('.') && !hasZipExt
+
+      val normalizedMime = mimeType?.substringBefore(';')?.trim()?.lowercase(Locale.US)
+      return when {
+        normalizedMime == null || normalizedMime.isEmpty() -> hasZipExt
+        normalizedMime in ALLOWED_EXPLICIT_ZIP_MIME_TYPES -> !hasOtherExtension
+        normalizedMime in AMBIGUOUS_FALLBACK_MIME_TYPES -> hasZipExt
         else -> false
       }
     }

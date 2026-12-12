@@ -60,6 +60,7 @@ class AppContainer(context: Context) {
       curriculumDao = database.curriculumDao(),
       database = database,
       safJsonFileReader = safJsonFileReader,
+      importedAssetsRootDir = java.io.File(appContext.filesDir, "imported_course_assets"),
     )
   }
 }

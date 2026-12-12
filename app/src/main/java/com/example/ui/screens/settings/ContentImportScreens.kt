@@ -923,6 +923,14 @@ private fun SelectedFileMetadataCard(
     }
     Spacer(modifier = Modifier.height(8.dp))
     MetaRow(strings.jsonImportFileNameLabel, fileMeta.displayName)
+    MetaRow(
+      strings.jsonImportFileFormatLabel,
+      if (fileMeta.sourceFormat == ContentPackageContract.FORMAT_MODULAR_ZIP) {
+        strings.jsonImportFormatZipBadge
+      } else {
+        strings.jsonImportFormatJsonBadge
+      },
+    )
     MetaRow(strings.jsonImportFileSizeLabel, formatByteSize(fileMeta.sizeBytes))
     MetaRow(strings.jsonImportFileMimeLabel, fileMeta.mimeType ?: "application/json")
     MetaRow(strings.jsonImportFileChecksumLabel, fileMeta.sha256Checksum.take(24) + "…")
@@ -1032,6 +1040,7 @@ private fun ValidationVerdictCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PackagePreviewCard(
   report: PackageValidationReport,
@@ -1073,16 +1082,30 @@ private fun PackagePreviewCard(
       )
     }
     if (report.versionName != null && report.versionCode != null && report.schemaVersion != null) {
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = strings.jsonImportPackageMetaLabel(
-          report.versionName,
-          report.versionCode,
-          report.schemaVersion,
-        ),
-        style = MaterialTheme.typography.labelMedium,
-        color = FAdminColors.InkMuted,
-      )
+      Spacer(modifier = Modifier.height(8.dp))
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        StatusPill(
+          text = if (report.sourceFormat == ContentPackageContract.FORMAT_MODULAR_ZIP) {
+            strings.jsonImportFormatZipBadge
+          } else {
+            strings.jsonImportFormatJsonBadge
+          },
+          accentColor = FAdminColors.SapphireAccent,
+          containerColor = FAdminColors.SapphireContainer,
+        )
+        StatusPill(
+          text = strings.jsonImportPackageMetaLabel(
+            report.versionName,
+            report.versionCode,
+            report.schemaVersion,
+          ),
+          accentColor = FAdminColors.InkSecondary,
+          containerColor = FAdminColors.CharcoalContainer,
+        )
+      }
     }
     Spacer(modifier = Modifier.height(10.dp))
     MetaRow(strings.jsonImportCoursesLabel, summary.coursesCount.toString())

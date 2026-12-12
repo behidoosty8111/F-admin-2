@@ -15,17 +15,29 @@ import com.example.domain.contentimport.ContentPackageContract
 import com.example.domain.contentimport.ContentPackageValidator
 import com.example.domain.contentimport.ExistingDatabaseImportContext
 import com.example.domain.contentimport.ExistingPackageCurriculumSnapshot
+import com.example.domain.contentimport.ExtractedZipPackageData
 import com.example.domain.contentimport.ImportCompatibilityStatus
+import com.example.domain.contentimport.ModularZipPackageValidator
 import com.example.domain.contentimport.PackageValidationReport
 import com.example.domain.contentimport.PackageValidationVerdict
 import com.example.domain.contentimport.SafJsonFileReader
+import com.example.domain.contentimport.SafPackageReadResult
+import com.example.domain.contentimport.SafPackageReader
 import com.example.domain.contentimport.SafReadResult
 import com.example.domain.contentimport.SafSelectedFileMetadata
+import com.example.domain.contentimport.StagedPackageAsset
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 data class ContentArchitectureReadiness(
   val supportedSchemaMajorVersion: Int = ContentPackageContract.SUPPORTED_SCHEMA_VERSION,
-  val safMimeTypes: List<String> = listOf("application/json", "text/plain", "*/*"),
+  val safMimeTypes: List<String> = listOf(
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/json",
+    "text/plain",
+    "*/*",
+  ),
   val requiresChecksumVerification: Boolean = true,
   val preservesUserProgressOnUpdate: Boolean = true,
   val importEnginePhase: Int = 3,
@@ -74,6 +86,8 @@ class ContentPackageRepository(
   private val clockMillis: () -> Long = { System.currentTimeMillis() },
   private val validator: ContentPackageValidator = ContentPackageValidator(),
   private val learnerProgressDao: LearnerProgressDao? = database?.learnerProgressDao(),
+  private val modularZipValidator: ModularZipPackageValidator = ModularZipPackageValidator(baseValidator = validator),
+  private val importedAssetsRootDir: File? = null,
 ) {
   val readiness: ContentArchitectureReadiness = ContentArchitectureReadiness()
 
@@ -108,14 +122,24 @@ class ContentPackageRepository(
       )
     )
 
-    return when (val readResult = reader.readJsonFile(uri)) {
-      is SafReadResult.Failure -> {
+    val readResult: SafPackageReadResult = if (reader is SafPackageReader) {
+      reader.readPackageFile(uri)
+    } else {
+      when (val legacy = reader.readJsonFile(uri)) {
+        is SafReadResult.Failure -> SafPackageReadResult.Failure(legacy)
+        is SafReadResult.Success -> SafPackageReadResult.SingleJson(legacy.metadata)
+      }
+    }
+
+    return when (readResult) {
+      is SafPackageReadResult.Failure -> {
+        val failure = readResult.failure
         if (recordFailureInHistory) {
           recordRejectedOrFailedHistory(
             packageId = null,
             packageKey = null,
-            sourceFileName = readResult.displayName,
-            sourceUri = readResult.uriString,
+            sourceFileName = failure.displayName,
+            sourceUri = failure.uriString,
             status = ContentPackageContract.STATUS_FAILED,
             schemaVersion = null,
             packageVersionCode = null,
@@ -123,54 +147,79 @@ class ContentPackageRepository(
             checksumSha256 = "",
             skippedCount = 0,
             warningCount = 0,
-            errorDetail = readResult.messageEn,
-            validationSummary = "File read rejected (${readResult.errorCode.name})",
+            errorDetail = failure.messageEn,
+            validationSummary = "File read rejected (${failure.errorCode.name})",
           )
         }
-        SafPackageValidationOutcome.ReadFailure(readResult)
+        SafPackageValidationOutcome.ReadFailure(failure)
       }
 
-      is SafReadResult.Success -> {
+      is SafPackageReadResult.SingleJson -> {
         val report = validateJsonContent(
           rawJson = readResult.metadata.rawJson,
           fileMetadata = readResult.metadata,
         )
-        if (recordFailureInHistory && !report.isImportAllowed) {
-          val historyStatus = when (report.compatibilityStatus) {
-            ImportCompatibilityStatus.EXACT_DUPLICATE ->
-              ContentPackageContract.STATUS_SKIPPED_DUPLICATE
-            else -> ContentPackageContract.STATUS_REJECTED_INVALID
-          }
-          val existingPkgId = report.packageId?.takeIf {
-            contentManagementDao.getContentPackageByIdOnce(it) != null
-          }
-          recordRejectedOrFailedHistory(
-            packageId = existingPkgId,
-            packageKey = report.packageKey,
-            sourceFileName = readResult.metadata.displayName,
-            sourceUri = readResult.metadata.uriString,
-            status = historyStatus,
-            schemaVersion = report.schemaVersion,
-            packageVersionCode = report.versionCode,
-            packageVersionName = report.versionName,
-            checksumSha256 = readResult.metadata.sha256Checksum,
-            skippedCount = report.previewSummary.totalCurriculumEntities,
-            warningCount = report.warningDiagnostics.size,
-            errorDetail = report.errorDiagnostics.firstOrNull()?.messageEn
-              ?: "Pre-import validation failed",
-            validationSummary = buildValidationSummary(report),
-            operationType = if (report.isPackageUpdate) {
-              ContentPackageContract.OPERATION_PACKAGE_UPDATE
-            } else {
-              ContentPackageContract.OPERATION_INITIAL_INSTALL
-            },
-            previousVersionCode = report.installedVersionCode,
-            previousVersionName = report.installedVersionName,
-            conflictCount = report.previewSummary.conflictCount,
-          )
-        }
+        recordInvalidValidationIfNeeded(
+          report = report,
+          metadata = readResult.metadata,
+          recordFailureInHistory = recordFailureInHistory,
+        )
         SafPackageValidationOutcome.Validated(report)
       }
+
+      is SafPackageReadResult.ModularZip -> {
+        val report = validateExtractedZipPackage(
+          extractedPackage = readResult.extractedPackage,
+          fileMetadata = readResult.metadata,
+        )
+        recordInvalidValidationIfNeeded(
+          report = report,
+          metadata = readResult.metadata,
+          recordFailureInHistory = recordFailureInHistory,
+        )
+        SafPackageValidationOutcome.Validated(report)
+      }
+    }
+  }
+
+  private suspend fun recordInvalidValidationIfNeeded(
+    report: PackageValidationReport,
+    metadata: SafSelectedFileMetadata,
+    recordFailureInHistory: Boolean,
+  ) {
+    if (recordFailureInHistory && !report.isImportAllowed) {
+      val historyStatus = when (report.compatibilityStatus) {
+        ImportCompatibilityStatus.EXACT_DUPLICATE ->
+          ContentPackageContract.STATUS_SKIPPED_DUPLICATE
+        else -> ContentPackageContract.STATUS_REJECTED_INVALID
+      }
+      val existingPkgId = report.packageId?.takeIf {
+        contentManagementDao.getContentPackageByIdOnce(it) != null
+      }
+      recordRejectedOrFailedHistory(
+        packageId = existingPkgId,
+        packageKey = report.packageKey,
+        sourceFileName = metadata.displayName,
+        sourceUri = metadata.uriString,
+        status = historyStatus,
+        schemaVersion = report.schemaVersion,
+        packageVersionCode = report.versionCode,
+        packageVersionName = report.versionName,
+        checksumSha256 = metadata.sha256Checksum,
+        skippedCount = report.previewSummary.totalCurriculumEntities,
+        warningCount = report.warningDiagnostics.size,
+        errorDetail = report.errorDiagnostics.firstOrNull()?.messageEn
+          ?: "Pre-import validation failed",
+        validationSummary = buildValidationSummary(report),
+        operationType = if (report.isPackageUpdate) {
+          ContentPackageContract.OPERATION_PACKAGE_UPDATE
+        } else {
+          ContentPackageContract.OPERATION_INITIAL_INSTALL
+        },
+        previousVersionCode = report.installedVersionCode,
+        previousVersionName = report.installedVersionName,
+        conflictCount = report.previewSummary.conflictCount,
+      )
     }
   }
 
@@ -181,6 +230,19 @@ class ContentPackageRepository(
     val existingContext = loadExistingDatabaseContext()
     return validator.validateRawJson(
       rawJson = rawJson,
+      fileMetadata = fileMetadata,
+      existingDb = existingContext,
+      nowMillis = clockMillis().coerceAtLeast(1L),
+    )
+  }
+
+  suspend fun validateExtractedZipPackage(
+    extractedPackage: ExtractedZipPackageData,
+    fileMetadata: SafSelectedFileMetadata? = null,
+  ): PackageValidationReport {
+    val existingContext = loadExistingDatabaseContext()
+    return modularZipValidator.validateExtractedZipPackage(
+      extractedPackage = extractedPackage,
       fileMetadata = fileMetadata,
       existingDb = existingContext,
       nowMillis = clockMillis().coerceAtLeast(1L),
@@ -316,6 +378,7 @@ class ContentPackageRepository(
     )
     val totalEntities = bundle.totalCurriculumRecordCount
 
+    val assetTxn = importedAssetsRootDir?.let { PersistedAssetTransaction(it) }
     return try {
       val historyId = db.withTransaction {
         // Re-check inside transaction so concurrent or stale validations never overwrite existing data.
@@ -343,6 +406,10 @@ class ContentPackageRepository(
         if (bundle.options.isNotEmpty()) cDao.insertAnswerOptionsStrict(bundle.options)
 
         beforeCommitTestHook?.invoke()
+
+        if (bundle.stagedAssets.isNotEmpty()) {
+          assetTxn?.stageAndWrite(bundle.stagedAssets)
+        }
 
         contentManagementDao.insertImportHistory(
           ContentImportHistoryEntity(
@@ -374,6 +441,7 @@ class ContentPackageRepository(
         isPackageUpdate = false,
       )
     } catch (e: Exception) {
+      assetTxn?.rollback()
       val detail = e.message?.take(300) ?: e::class.java.simpleName
       val historyId = runCatching {
         recordRejectedOrFailedHistory(
@@ -418,6 +486,7 @@ class ContentPackageRepository(
     val plan = diff.mutationPlan
     val targetVersionCode = bundle.packageEntity.installedVersionCode
 
+    val assetTxn = importedAssetsRootDir?.let { PersistedAssetTransaction(it) }
     return try {
       lateinit var persistedPackage: ContentPackageEntity
       var prevVersionCode = 0
@@ -527,6 +596,10 @@ class ContentPackageRepository(
 
         beforeCommitTestHook?.invoke()
 
+        if (bundle.stagedAssets.isNotEmpty()) {
+          assetTxn?.stageAndWrite(bundle.stagedAssets)
+        }
+
         contentManagementDao.insertImportHistory(
           ContentImportHistoryEntity(
             packageId = persistedPackage.packageId,
@@ -568,6 +641,7 @@ class ContentPackageRepository(
         previousVersionName = prevVersionName,
       )
     } catch (e: Exception) {
+      assetTxn?.rollback()
       val detail = e.message?.take(300) ?: e::class.java.simpleName
       val safePkgId = runCatching {
         contentManagementDao.getContentPackageByIdOnce(bundle.packageEntity.packageId)?.packageId
@@ -741,15 +815,67 @@ class ContentPackageRepository(
       PackageValidationVerdict.INVALID -> "INVALID"
     }
     return if (report.isPackageUpdate) {
-      "$verdictLabel (${report.compatibilityStatus.name}) · new=${summary.newRecordsCount}, " +
+      "$verdictLabel (${report.compatibilityStatus.name}) · format=${report.sourceFormat} · new=${summary.newRecordsCount}, " +
         "modified=${summary.modifiedRecordsCount}, unchanged=${summary.unchangedRecordsCount}, " +
         "deprecated=${summary.deprecatedRecordsCount}, conflicts=${summary.conflictCount}, " +
         "warnings=${report.warningDiagnostics.size}"
     } else {
-      "$verdictLabel · courses=${summary.coursesCount}, levels=${summary.levelsCount}, " +
+      "$verdictLabel · format=${report.sourceFormat} · courses=${summary.coursesCount}, levels=${summary.levelsCount}, " +
         "chapters=${summary.chaptersCount}, lessons=${summary.lessonsCount}, " +
         "assessments=${summary.assessmentsCount}, warnings=${report.warningDiagnostics.size}, " +
         "errors=${report.errorDiagnostics.size}"
+    }
+  }
+
+  private class PersistedAssetTransaction(
+    private val rootDir: File,
+  ) {
+    private val createdFiles = mutableListOf<File>()
+    private val previousContents = linkedMapOf<File, ByteArray>()
+
+    fun stageAndWrite(assets: List<StagedPackageAsset>) {
+      if (!rootDir.exists()) {
+        rootDir.mkdirs()
+      }
+      val canonicalRoot = rootDir.canonicalFile
+      val rootPrefix = canonicalRoot.path.let {
+        if (it.endsWith(File.separator)) it else it + File.separator
+      }
+
+      for (asset in assets) {
+        val normalizedRel = asset.relativePath.replace('\\', '/').trimStart('/')
+        require(
+          normalizedRel.isNotBlank() &&
+            !normalizedRel.contains("..") &&
+            !normalizedRel.contains(':')
+        ) {
+          "Unsafe staged asset path '${asset.relativePath}'."
+        }
+        val target = File(canonicalRoot, normalizedRel).canonicalFile
+        require(target.path.startsWith(rootPrefix)) {
+          "Staged asset escapes imported asset root: '${asset.relativePath}'."
+        }
+        target.parentFile?.let { parent ->
+          if (!parent.exists()) {
+            parent.mkdirs()
+          }
+        }
+        if (target.exists() && target.isFile && !previousContents.containsKey(target)) {
+          previousContents[target] = target.readBytes()
+        } else if (!target.exists()) {
+          createdFiles += target
+        }
+        target.writeBytes(asset.bytes)
+      }
+    }
+
+    fun rollback() {
+      for (file in createdFiles.asReversed()) {
+        runCatching { file.delete() }
+      }
+      for ((file, bytes) in previousContents) {
+        runCatching { file.writeBytes(bytes) }
+      }
     }
   }
 }

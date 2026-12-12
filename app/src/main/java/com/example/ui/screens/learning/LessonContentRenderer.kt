@@ -567,7 +567,34 @@ private fun LocalImageBlockView(
     if (drawableResId != 0 || block.assetPath.isBlank()) {
       null
     } else {
-      runCatching {
+      val normalized = block.assetPath.trim()
+        .removePrefix("assets://")
+        .trimStart('/')
+        .replace('\\', '/')
+      val importedFromDisk = if (
+        normalized.isNotBlank() &&
+        !com.example.domain.contentimport.ContentPackageValidator.hasProhibitedUriOrTraversal(block.assetPath)
+      ) {
+        runCatching {
+          val rootDir = java.io.File(context.filesDir, "imported_course_assets").canonicalFile
+          val rootPrefix = rootDir.path.let { if (it.endsWith(java.io.File.separator)) it else it + java.io.File.separator }
+          val candidates = buildList {
+            add(java.io.File(rootDir, normalized))
+            if (!normalized.startsWith("assets/")) {
+              add(java.io.File(rootDir, "assets/$normalized"))
+            }
+          }
+          val validFile = candidates.firstOrNull { candidate ->
+            val canonical = candidate.canonicalFile
+            canonical.path.startsWith(rootPrefix) && canonical.isFile
+          }
+          validFile?.let { file -> BitmapFactory.decodeFile(file.path)?.asImageBitmap() }
+        }.getOrNull()
+      } else {
+        null
+      }
+
+      importedFromDisk ?: runCatching {
         context.assets.open(block.assetPath).use { stream ->
           BitmapFactory.decodeStream(stream)?.asImageBitmap()
         }

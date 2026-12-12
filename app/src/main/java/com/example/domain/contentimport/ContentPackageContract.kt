@@ -20,7 +20,11 @@ import kotlinx.serialization.json.JsonObject
 object ContentPackageContract {
   const val SUPPORTED_SCHEMA_VERSION = 1
   const val SUPPORTED_APP_VERSION_CODE = 1
+  const val SUPPORTED_APP_VERSION_NAME = "1.0.0"
   const val MAX_PACKAGE_BYTES: Long = 20L * 1024L * 1024L // 20 MiB
+
+  const val FORMAT_SINGLE_JSON = "json"
+  const val FORMAT_MODULAR_ZIP = "zip"
 
   const val OPERATION_INITIAL_INSTALL = "initial_install"
   const val OPERATION_PACKAGE_UPDATE = "package_update"
@@ -32,6 +36,37 @@ object ContentPackageContract {
 
   const val VERSION_STATUS_APPLIED = "applied"
   const val VERSION_STATUS_REJECTED = "rejected"
+}
+
+object ZipPackageContract {
+  const val MAX_ARCHIVE_BYTES: Long = 20L * 1024L * 1024L // 20 MiB
+  const val MAX_TOTAL_UNCOMPRESSED_BYTES: Long = 50L * 1024L * 1024L // 50 MiB
+  const val MAX_ENTRY_COUNT: Int = 256
+  const val MAX_SINGLE_JSON_BYTES: Long = 10L * 1024L * 1024L // 10 MiB
+  const val MAX_COMPRESSION_RATIO: Long = 100L
+  const val RATIO_CHECK_MIN_UNCOMPRESSED_BYTES: Long = 4096L
+
+  const val MANIFEST_FILE_NAME = "manifest.json"
+  const val MODULES_DIRECTORY = "modules/"
+  const val ASSETS_DIRECTORY = "assets/"
+  const val EXPECTED_CONTENT_FORMAT = "modular-json-in-zip"
+
+  val ALLOWED_ENTRY_EXTENSIONS: Set<String> = setOf(
+    ".json",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".svg",
+  )
+
+  val ALLOWED_ASSET_EXTENSIONS: Set<String> = setOf(
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".svg",
+  )
 }
 
 @Serializable
@@ -192,6 +227,12 @@ data class AnswerOptionDto(
   val sortOrder: Int = 0,
 )
 
+data class StagedPackageAsset(
+  val relativePath: String,
+  val sha256Checksum: String,
+  val bytes: ByteArray,
+)
+
 data class SafSelectedFileMetadata(
   val uriString: String,
   val displayName: String,
@@ -199,6 +240,7 @@ data class SafSelectedFileMetadata(
   val sizeBytes: Long,
   val sha256Checksum: String,
   val rawJson: String,
+  val sourceFormat: String = ContentPackageContract.FORMAT_SINGLE_JSON,
 )
 
 enum class ValidationSeverity {
@@ -460,6 +502,8 @@ data class ValidatedContentPackageBundle(
   val questions: List<QuestionEntity>,
   val options: List<AnswerOptionEntity>,
   val diffResult: PackageDiffResult? = null,
+  val stagedAssets: List<StagedPackageAsset> = emptyList(),
+  val sourceFormat: String = ContentPackageContract.FORMAT_SINGLE_JSON,
 ) {
   val totalCurriculumRecordCount: Int
     get() = courses.size +
@@ -494,6 +538,7 @@ data class PackageValidationReport(
   val installedChecksumSha256: String? = null,
   val effectiveChecksumSha256: String = "",
   val isPackageUpdate: Boolean = false,
+  val sourceFormat: String = fileMetadata?.sourceFormat ?: ContentPackageContract.FORMAT_SINGLE_JSON,
   val previewSummary: ImportPreviewSummary = ImportPreviewSummary(),
   val diffResult: PackageDiffResult? = null,
   val diagnostics: List<ImportValidationDiagnostic> = emptyList(),

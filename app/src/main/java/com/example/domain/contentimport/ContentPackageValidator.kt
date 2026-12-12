@@ -95,8 +95,13 @@ class ContentPackageValidator(
     existingDb: ExistingDatabaseImportContext,
     nowMillis: Long = System.currentTimeMillis(),
     fallbackChecksumSha256: String = "",
+    preDiagnostics: List<ImportValidationDiagnostic> = emptyList(),
+    stagedAssets: List<StagedPackageAsset> = emptyList(),
+    sourceFormat: String = fileMetadata?.sourceFormat ?: ContentPackageContract.FORMAT_SINGLE_JSON,
   ): PackageValidationReport {
-    val diagnostics = mutableListOf<ImportValidationDiagnostic>()
+    val diagnostics = mutableListOf<ImportValidationDiagnostic>().apply {
+      addAll(preDiagnostics)
+    }
 
     val pkgId = dto.packageId.trim()
     val pkgKey = dto.packageKey.trim()
@@ -1081,6 +1086,8 @@ class ContentPackageValidator(
         questions = questionEntities,
         options = optionEntities,
         diffResult = diffResult,
+        stagedAssets = stagedAssets,
+        sourceFormat = sourceFormat,
       )
     } else {
       null
@@ -1105,6 +1112,7 @@ class ContentPackageValidator(
       installedChecksumSha256 = sameIdPkg?.checksumSha256,
       effectiveChecksumSha256 = effectiveChecksum,
       isPackageUpdate = isPackageUpdate,
+      sourceFormat = sourceFormat,
       previewSummary = preview,
       diffResult = diffResult,
       diagnostics = diagnostics,
@@ -1569,7 +1577,12 @@ class ContentPackageValidator(
   companion object {
     private val IDENTIFIER_REGEX = Regex("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
     private val DRAWABLE_NAME_REGEX = Regex("^[a-z][a-z0-9_]{0,127}$")
-    private val ALLOWED_LESSON_DIFFICULTIES = setOf("beginner", "intermediate", "advanced")
+    private val ALLOWED_LESSON_DIFFICULTIES = setOf(
+      "beginner",
+      "intermediate",
+      "advanced",
+      "professional_mastery",
+    )
     private val IMAGE_BLOCK_TYPES = setOf("image", "asset_image", "diagram")
     private val ASSET_METADATA_KEYS = setOf("asset_path", "assetpath", "src", "drawable", "drawable_name")
 
